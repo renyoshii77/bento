@@ -47,12 +47,22 @@ window.Store = (() => {
     async reloadMe() { me = { ...clone(D.employees[me.emp]), emp: me.emp }; return me; },
     async login(empNo, pw) {
       const e = D.employees[String(empNo).trim()];
+      if (e && e.pending) throw L.err('まだパスワードが登録されていません。下の「はじめての方はこちら」から登録してください');
       if (!e || D.pw[e.emp_no] !== h(pw)) throw L.err('社員番号またはパスワードが正しくありません');
       if (!e.active) throw L.err('このアカウントは無効化されています');
       try { localStorage.setItem(KEY + '_me', e.emp_no); } catch (_) {}
       me = { ...clone(e), emp: e.emp_no }; userCbs.forEach((cb) => cb(me));
     },
     async logout() { try { localStorage.removeItem(KEY + '_me'); } catch (_) {} me = null; userCbs.forEach((cb) => cb(null)); },
+    async register(empNo, name, pw) {
+      const e = D.employees[String(empNo).trim()];
+      if (!e) throw L.err('この社員番号は登録されていません。管理者に確認してください');
+      if (!e.pending) throw L.err('この社員番号は既にパスワード登録済みです。忘れた場合は管理者に「パスワード再登録」を頼んでください');
+      const k = (s) => String(s || '').replace(/[ 　]/g, '');
+      if (k(e.name) !== k(name)) throw L.err('社員番号と氏名が登録内容と一致しません（氏名は漢字フルネーム）');
+      D.pw[e.emp_no] = h(pw); e.pending = false; save();
+      return this.login(e.emp_no, pw);
+    },
     async changePassword(cur, next) {
       if (D.pw[me.emp] !== h(cur)) throw L.err('現在のパスワードが正しくありません');
       D.pw[me.emp] = h(next); D.employees[me.emp].must_change = false; me.must_change = false; save();
@@ -77,10 +87,10 @@ window.Store = (() => {
     async employees() { return list('employees'); },
     async createEmployee(data, password) {
       if (D.employees[data.emp_no]) throw L.err(`社員番号 ${data.emp_no} は既に登録されています`);
-      const now = L.jst().datetime; D.employees[data.emp_no] = { ...clone(data), active: true, must_change: true, created_at: now, updated_at: now }; D.pw[data.emp_no] = h(password); save();
+      const now = L.jst().datetime; D.employees[data.emp_no] = { ...clone(data), active: true, pending: true, must_change: false, created_at: now, updated_at: now }; delete D.pw[data.emp_no]; save();
     },
     async updateEmployee(emp, data) { D.employees[emp] = { ...D.employees[emp], ...clone(data), updated_at: L.jst().datetime }; save(); },
-    async resetPassword(e, password) { D.pw[e.id] = h(password); D.employees[e.id].must_change = true; save(); },
+    async resetPassword(e) { delete D.pw[e.id]; D.employees[e.id].pending = true; save(); },
     async menus() { return list('menus'); },
     async uploadMenu(meta, blob) {
       const id = String(Date.now());

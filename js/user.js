@@ -318,12 +318,12 @@
     el.innerHTML = `<h1>パスワード変更</h1><form class="card" id="pf" style="max-width:480px">
       ${forced ? '<div class="alert" style="margin-bottom:12px">初回ログイン（またはリセット後）のため、自分のパスワードに変更してください。</div>' : ''}
       <div class="field"><label class="f">現在のパスワード</label><input class="input" type="password" id="c" autocomplete="current-password" required></div>
-      <div class="field"><label class="f">新しいパスワード（8文字以上）</label><input class="input" type="password" id="n1" autocomplete="new-password" minlength="8" required></div>
+      <div class="field"><label class="f">新しいパスワード（4文字以上）</label><input class="input" type="password" id="n1" autocomplete="new-password" minlength="4" required></div>
       <div class="field"><label class="f">新しいパスワード（確認）</label><input class="input" type="password" id="n2" autocomplete="new-password" required></div>
       <button class="btn pri big">変更する</button></form>`;
     $('#pf', el).onsubmit = async (e) => {
       e.preventDefault();
-      if ($('#n1', el).value.length < 8) return App.toast('8文字以上にしてください', true);
+      if ($('#n1', el).value.length < 4) return App.toast('4文字以上にしてください', true);
       if ($('#n1', el).value !== $('#n2', el).value) return App.toast('確認用パスワードが一致しません', true);
       await App.run(() => Store.changePassword($('#c', el).value, $('#n1', el).value), 'パスワードを変更しました');
       App.me = await Store.reloadMe(); App.go('/home');

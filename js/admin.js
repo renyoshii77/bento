@@ -209,8 +209,8 @@
         <div class="card"><div class="row"><input class="input grow" id="q" placeholder="氏名・社員番号で検索" value="${esc(q)}" style="min-width:200px"><label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> 無効（退職者）も表示</label></div>
         <div class="tablewrap" style="margin-top:10px"><table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
         ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
-          <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}</td><td>${e.active ? (e.must_change ? '<span class="chip none">初回未変更</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>
-          <td class="nowrap"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">PWリセット</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button>`}</td></tr>`).join('')}</tbody></table></div>
+          <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}</td><td>${e.active ? (e.pending ? '<span class="chip none">パスワード未登録</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>
+          <td class="nowrap"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button>`}</td></tr>`).join('')}</tbody></table></div>
         <p class="small muted">無効化するとログインできなくなります（過去の注文は残ります）。</p></div>`;
       $('#q', el).onchange = (e) => { q = e.target.value; render(); };
       $('#off', el).onchange = (e) => { showOff = e.target.checked; render(); };
@@ -218,8 +218,8 @@
       $$('[data-ed]', el).forEach((b) => b.onclick = () => form(all.find((e) => e.id === b.dataset.ed)));
       $$('[data-pw]', el).forEach((b) => b.onclick = async () => {
         const e = all.find((x) => x.id === b.dataset.pw);
-        if (!await App.confirm('パスワードリセット', `${esc(e.name)} さんに仮パスワードを発行します。`, '発行する', true)) return;
-        const pw = App.tempPassword(); await App.run(() => Store.resetPassword(e, pw)); await App.showPassword('仮パスワード', e.name, pw); render();
+        if (!await App.confirm('パスワード再登録', `${esc(e.name)} さんの今のパスワードを使えなくします。<br>本人にログイン画面の「はじめての方はこちら」から、社員番号と氏名でパスワードを登録し直してもらってください。`, '再登録にする', true)) return;
+        await App.run(() => Store.resetPassword(e), '再登録できる状態にしました'); render();
       });
       $$('[data-off]', el).forEach((b) => b.onclick = async () => { if (await App.confirm('無効化', 'この従業員を無効化します（ログイン不可・注文履歴は残ります）。', '無効化する', true)) { await App.run(() => Store.updateEmployee(b.dataset.off, { active: false }), '無効化しました'); render(); } });
       $$('[data-on]', el).forEach((b) => b.onclick = async () => { await App.run(() => Store.updateEmployee(b.dataset.on, { active: true }), '有効化しました'); render(); });
@@ -230,7 +230,7 @@
       <div class="field"><label class="f">部署</label><select class="input" id="dp"><option value="">（未設定）</option>${App.M.depts.filter((d) => d.active || (e && d.id === e.dept_id)).map((d) => `<option value="${d.id}" ${e && e.dept_id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
       <div class="field"><label class="f">いつもの届け先 *</label><select class="input" id="st">${siteOpts(e ? e.site_id : activeSites()[0].id)}</select></div>
       <div class="field"><label class="f">権限</label><select class="input" id="rl"><option value="user">一般</option><option value="admin" ${e && e.role === 'admin' ? 'selected' : ''}>管理者</option></select></div></div>
-      <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok">${e ? '保存' : '登録して仮パスワードを発行'}</button></div>`, {
+      <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok">${e ? '保存' : '登録する'}</button></div>`, {
       wide: true,
       onOpen: (m, close) => {
         $('[data-a=no]', m).onclick = () => close();
@@ -240,7 +240,7 @@
           if (e) { if (e.id === App.me.emp && data.role !== 'admin') return App.toast('自分の管理者権限は外せません', true); await App.run(() => Store.updateEmployee(e.id, data), '保存しました'); close(); }
           else {
             const no = $('#no', m).value.trim(); if (!/^[A-Za-z0-9_-]+$/.test(no)) return App.toast('社員番号は英数字で入力してください', true);
-            const pw = App.tempPassword(); await App.run(() => Store.createEmployee({ ...data, emp_no: no }, pw)); close(); await App.showPassword('登録しました', data.name, pw);
+            await App.run(() => Store.createEmployee({ ...data, emp_no: no })); close(); await App.alertBox('登録しました', `${esc(data.name)} さんに、URLと社員番号（${esc(no)}）を伝えてください。<br>本人がログイン画面の「はじめての方はこちら」から、社員番号と氏名で自分のパスワードを登録します。`);
           }
           render();
         };

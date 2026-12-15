@@ -20,7 +20,6 @@ const App = {
     try { const r = await fn(); if (okMsg) App.toast(okMsg); return r; }
     catch (e) { App.toast(e.message, true); throw e; }
   },
-  tempPassword() { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; const a = new Uint32Array(8); crypto.getRandomValues(a); return [...a].map((x) => c[x % c.length]).join(''); },
   site(id) { return (App.M.sites.find((s) => s.id === String(id)) || {}).name || ''; },
   type(id) { return App.M.types.find((t) => t.id === String(id)) || { name: '' }; },
   dept(id) { return (App.M.depts.find((s) => s.id === String(id)) || {}).name || ''; },
@@ -62,6 +61,9 @@ const App = {
       onOpen: (m, close) => { m.querySelector('[data-a=no]').onclick = () => close(false); m.querySelector('[data-a=ok]').onclick = () => close(true); },
     });
   },
+  alertBox(title, html) {
+    return App.modal(title, `<div>${html}</div><div class="mf"><button class="btn pri" data-a="ok">OK</button></div>`, { onOpen: (m, close) => { m.querySelector('[data-a=ok]').onclick = () => close(true); } });
+  },
   prompt(title, label, { placeholder = '', required = false, okLabel = 'OK', danger = false } = {}) {
     return App.modal(title, `<div class="field"><label class="f">${label}</label><textarea class="input" placeholder="${App.esc(placeholder)}"></textarea></div>
       <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn ${danger ? 'danger' : 'pri'}" data-a="ok">${okLabel}</button></div>`, {
@@ -71,11 +73,6 @@ const App = {
         m.querySelector('[data-a=ok]').onclick = () => { if (required && !ta.value.trim()) { App.toast('入力してください', true); return; } close(ta.value.trim()); };
       },
     });
-  },
-  showPassword(title, who, pw) {
-    return App.modal(title, `<p>${App.esc(who)} さんの仮パスワードです。本人に伝えてください（この画面を閉じると再表示できません）。</p>
-      <p style="font-size:1.6rem;font-weight:700;letter-spacing:.08em;text-align:center;background:var(--bg);padding:12px;border-radius:10px;user-select:all">${App.esc(pw)}</p>
-      <p class="small muted">ログインは「社員番号＋このパスワード」。最初のログインでパスワード変更が求められます。</p>`);
   },
   zoomImage(src) {
     const z = document.createElement('div'); z.className = 'zoomer';
@@ -165,12 +162,41 @@ const App = {
         <div id="lerr" class="alert err ${msg ? '' : 'hidden'}">${App.esc(msg || '')}</div>
         <button class="btn pri big" type="submit" style="margin-top:6px">ログイン</button>
         <p class="small muted center" style="margin:12px 0 0">パスワードを忘れた場合は管理者へ連絡してください</p>
-      </form></div>`;
+      </form>
+      <div class="card center"><b>はじめての方・パスワード再登録の方</b><p class="small muted" style="margin:4px 0 10px">自分でパスワードを決めて登録します</p>
+        <button class="btn big" id="toReg" type="button">はじめての方はこちら</button></div></div>`;
+    App.$('#toReg').onclick = () => App.renderRegister();
     App.$('#loginForm').onsubmit = async (e) => {
       e.preventDefault();
       const err = App.$('#lerr'); err.classList.add('hidden');
       try { await Store.login(App.$('#le').value, App.$('#lp').value); }
       catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    };
+  },
+  renderRegister() {
+    document.getElementById('app').innerHTML = `
+      <div class="login"><div class="logo"><div class="mk">🍱</div><h1>パスワード登録</h1><p class="muted small">社員番号と氏名を入れて、自分のパスワードを決めてください</p></div>
+      <form class="card" id="rf" autocomplete="on">
+        <div class="field"><label class="f" for="re">社員番号</label><input class="input" id="re" name="username" autocomplete="username" inputmode="latin" required></div>
+        <div class="field"><label class="f" for="rn">氏名（漢字フルネーム）</label><input class="input" id="rn" autocomplete="name" placeholder="例：山田 太郎" required></div>
+        <div class="field"><label class="f" for="r1">パスワード（4文字以上・数字4桁でもOK）</label><input class="input" id="r1" type="password" autocomplete="new-password" minlength="4" required></div>
+        <div class="field"><label class="f" for="r2">パスワード（確認のためもう一度）</label><input class="input" id="r2" type="password" autocomplete="new-password" required></div>
+        <div id="rerr" class="alert err hidden"></div>
+        <button class="btn pri big" type="submit">登録してはじめる</button>
+        <p class="small muted" style="margin:12px 0 0">誕生日や「1234」など、他の人に当てられやすい番号は避けてください。</p>
+      </form>
+      <p class="center"><a href="#" id="back">← ログイン画面に戻る</a></p></div>`;
+    App.$('#back').onclick = (e) => { e.preventDefault(); App.renderLogin(); };
+    App.$('#rf').onsubmit = async (e) => {
+      e.preventDefault();
+      const err = App.$('#rerr'); err.classList.add('hidden');
+      const show = (m) => { err.textContent = m; err.classList.remove('hidden'); };
+      const p1 = App.$('#r1').value;
+      if (p1.length < 4) return show('パスワードは4文字以上にしてください');
+      if (p1 !== App.$('#r2').value) return show('確認用のパスワードが一致しません');
+      const btn = e.submitter || App.$('#rf button[type=submit]'); btn.disabled = true;
+      try { await Store.register(App.$('#re').value, App.$('#rn').value, p1); }
+      catch (ex) { show(ex.message); btn.disabled = false; }
     };
   },
   renderSetup() {
@@ -180,7 +206,7 @@ const App = {
         <div class="field"><label class="f">会社名（発注書に記載）</label><input class="input" id="sc"></div>
         <div class="field"><label class="f">あなたの社員番号</label><input class="input" id="se" required></div>
         <div class="field"><label class="f">氏名</label><input class="input" id="sn" required placeholder="例：吉井 蓮"></div>
-        <div class="field"><label class="f">パスワード（8文字以上）</label><input class="input" id="sp" type="password" minlength="8" required></div>
+        <div class="field"><label class="f">パスワード（4文字以上）</label><input class="input" id="sp" type="password" minlength="4" required></div>
         <button class="btn pri big">管理者を作成して始める</button></form></div>`;
     App.$('#sf').onsubmit = async (e) => {
       e.preventDefault();
