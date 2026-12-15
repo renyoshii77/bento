@@ -8,7 +8,7 @@ window.Store = (() => {
   // 4文字のパスワードでも使えるように、Firebaseに渡す時だけ決まった文字を付け足す（Firebaseは6文字以上が必要）
   const toAuth = (pw) => String(pw) + '#bento';
   const randId = () => { const a = new Uint32Array(2); crypto.getRandomValues(a); return [...a].map((x) => x.toString(36)).join(''); };
-  const nameKey = (s) => String(s || '').replace(/[ 　]/g, '');
+  const nameKey = (s) => L.nameKey(s);
   const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   const friendly = (e) => {
     if (e && e.user) return e;
@@ -80,7 +80,7 @@ window.Store = (() => {
       } catch (e) {
         try { await cred.user.delete(); } catch (_) { await auth.signOut(); }
         setTimeout(() => { registering = false; }, 2000); // ログアウトの通知で登録画面が消えないように少し待つ
-        throw L.err(e.code === 'permission-denied' ? '社員番号と氏名が登録内容と一致しません（氏名は漢字フルネーム）' : friendly(e).message);
+        throw L.err(e.code === 'permission-denied' ? '社員番号と氏名が登録内容と一致しません（会社に登録している名前で入れてください）' : friendly(e).message);
       }
     },
     logout() { return auth.signOut(); },
@@ -171,6 +171,12 @@ window.Store = (() => {
       });
       return () => un();
     },
+    // 登録済みの社員に名前の照合キーを付ける（管理者が開いた時に1回だけ）
+    async fixNameKeys() {
+      const s = await db.collection('employees').get(); const b = db.batch(); let n = 0;
+      s.docs.forEach((d) => { const k = nameKey(d.data().name); if (d.data().name_key !== k) { b.update(d.ref, { name_key: k }); n++; } });
+      if (n) await b.commit(); empCache = null; return n;
+    },
     // 古い注文に「月」の印を付ける（管理者が開いた時に1回だけ）
     async fixOrderMonths() {
       const s = await db.collection('orders').where('date', '>=', '2026-01-01').get();
@@ -192,14 +198,14 @@ window.Store = (() => {
         empCache = null;
         if ((await db.doc('employees/' + data.emp_no).get()).exists) throw L.err(`社員番号 ${data.emp_no} は既に登録されています`);
         const now = L.jst().datetime; const b = db.batch();
-        b.set(db.doc('employees/' + data.emp_no), { ...data, active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
+        b.set(db.doc('employees/' + data.emp_no), { ...data, name_key: nameKey(data.name), active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
         b.set(db.doc('login/' + data.emp_no), { pending: true });
         await b.commit();
       });
     },
     // 本人が部署・いつもの届け先を選ぶ
     async saveMyProfile(data) { return wrap(async () => { await db.doc('employees/' + me.emp).update({ dept_id: data.dept_id || null, site_id: data.site_id, needs_profile: false, updated_at: L.jst().datetime }); Object.assign(me, data, { needs_profile: false }); }); },
-    async updateEmployee(emp, data) { empCache = null; return wrap(() => db.doc('employees/' + emp).update({ ...data, updated_at: L.jst().datetime })); },
+    async updateEmployee(emp, data) { empCache = null; if (data.name) data = { ...data, name_key: nameKey(data.name) }; return wrap(() => db.doc('employees/' + emp).update({ ...data, updated_at: L.jst().datetime })); },
     // 名簿から一括登録（既にある社員番号は飛ばす）
     async createEmployees(list) {
       return wrap(async () => {
@@ -208,7 +214,7 @@ window.Store = (() => {
         for (let i = 0; i < todo.length; i += 200) {
           const b = db.batch();
           todo.slice(i, i + 200).forEach((x) => {
-            b.set(db.doc('employees/' + x.emp_no), { emp_no: x.emp_no, name: x.name, role: x.role, dept_id: null, site_id: (mc && mc.sites[0] && mc.sites[0].id) || '1', needs_profile: true, active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
+            b.set(db.doc('employees/' + x.emp_no), { emp_no: x.emp_no, name: x.name, name_key: nameKey(x.name), role: x.role, dept_id: null, site_id: (mc && mc.sites[0] && mc.sites[0].id) || '1', needs_profile: true, active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
             b.set(db.doc('login/' + x.emp_no), { pending: true }); n++;
           });
           await b.commit();

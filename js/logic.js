@@ -50,6 +50,8 @@ const L = {
   // ---------- 注文操作（Store を通して保存） ----------
   logEntry(me, action, extra = {}) { return { at: L.jst().datetime, by: me.name, action, ...extra }; },
 
+  // 名前の照合用：スペース・大文字小文字・アクセント記号（ベトナム語など）を無視する
+  nameKey(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[\s　]/g, ''); },
   // from〜to に含まれる「YYYY-MM」の一覧
   monthsBetween(from, to) { const out = []; let m = from.slice(0, 7); while (m <= to.slice(0, 7)) { out.push(m); const [y, mm] = m.split('-').map(Number); m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, '0')}`; } return out; },
   async placeOrders(me, { emp, site_id, items, adminOverride }) {

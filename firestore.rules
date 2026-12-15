@@ -12,13 +12,15 @@ service cloud.firestore {
     function active() { return signedIn() && exists(linkPath()) && meData().active == true; }
     function isAdmin() { return active() && meData().role == 'admin'; }
     function noSpace(s) { return s.replace('[ 　]', ''); }
+    // 名前の照合キー（アプリ側でスペース・大文字小文字・アクセント記号を取り除いたもの）
+    function nameKeyOf(e) { return ('name_key' in e) ? e.name_key : noSpace(e.name).lower(); }
     function empPath(emp) { return /databases/$(db)/documents/employees/$(emp); }
     // 本人のパスワード登録：管理者が登録した「社員番号＋氏名」と一致し、まだ未登録の時だけ
     function claimOk(uid) {
       let d = request.resource.data;
       let e = get(empPath(d.emp)).data;
       return signedIn() && uid == request.auth.uid && d.keys().hasOnly(['emp', 'name'])
-        && e.pending == true && e.active == true && noSpace(e.name) == noSpace(d.name)
+        && e.pending == true && e.active == true && nameKeyOf(e) == d.name
         && getAfter(empPath(d.emp)).data.pending == false;
     }
     function claimingEmp() { return getAfter(/databases/$(db)/documents/auth/$(request.auth.uid)).data.emp; }
