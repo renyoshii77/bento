@@ -316,10 +316,14 @@
           ${App.M.types.map((t) => { const n = act.filter((o) => o.type_id === t.id).length; return `<div class="row" style="margin:6px 0"><span style="width:100px">${esc(t.name)}</span><div class="bar grow"><i style="width:${act.length ? (n / act.length) * 100 : 0}%;background:${App.typeColor(t.id).c}"></i></div><b style="width:40px" class="right">${n}回</b></div>`; }).join('')}
         </div>
         <div class="card"><h2>月別の利用実績<span class="small muted">（${Number(cdUser()) ? `${cdUser()}日締め` : '月末締め'}）</span></h2>${monthly.length ? `<div class="bars">${monthly.map((m) => `<div title="${m.ym} ${yen(m.amount)}"><span>${(m.amount / 1000).toFixed(1)}k</span><i style="height:${(m.amount / max) * 85}%"></i><span>${Number(m.ym.slice(5))}月</span></div>`).join('')}</div>` : '<p class="muted">実績はまだありません</p>'}</div>
-        <div class="card"><h2>キャンセル履歴</h2><div class="list">${cancels.length ? cancels.map((c) => `<div class="it"><b class="nowrap">${md(c.date)}</b><span class="grow">${esc(App.type(c.type_id).name)}<br><span class="small muted">${esc(c.cancelled_at || '')}${c.cancel_reason ? '・' + esc(c.cancel_reason) : ''}</span></span><span class="chip cancel">✕</span></div>`).join('') : '<p class="muted">キャンセル履歴はありません</p>'}</div></div>
+        <div class="card"><div class="row between"><h2 style="margin:0">キャンセル履歴</h2>${cancels.length ? `<button class="btn sm" id="hideAllC">🗑 全部消す</button>` : ''}</div><div class="list">${cancels.length ? cancels.map((c) => `<div class="it"><b class="nowrap">${md(c.date)}</b><span class="grow">${esc(App.type(c.type_id).name)}<br><span class="small muted">${esc(c.cancelled_at || '')}${c.cancel_reason ? '・' + esc(c.cancel_reason) : ''}</span></span><button class="btn sm" data-hide="${esc(c.id)}" style="white-space:nowrap">🗑 消す</button></div>`).join('') : '<p class="muted">キャンセル履歴はありません</p>'}</div></div>
         <div class="card"><div class="row"><a class="btn" href="#/history">注文履歴</a><a class="btn" href="#/password">パスワード変更</a><button class="btn danger" onclick="App.logout()">ログアウト</button></div></div>`;
       $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
       $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
+      const hide = (list) => App.run(async () => { for (const o of list) await Store.updateOrder(o.id, { hidden: true, updated_at: L.jst().datetime }); }, '履歴から消しました')
+        .catch((e) => { if (/権限/.test(e.message)) App.toast('消せませんでした（管理者がルールを更新する必要があります）', true); });
+      $$('[data-hide]', el).forEach((b) => b.onclick = () => hide(cancels.filter((o) => o.id === b.dataset.hide)));
+      const hc = $('#hideAllC', el); if (hc) hc.onclick = async () => { if (await App.confirm('キャンセル履歴を消す', `キャンセル ${cancels.length}件 を履歴から消します。`, '消す')) hide(cancels); };
     };
     { const t = L.jst().date; App.watch(Store.watchOrdersOfEmp(App.me.emp, (o) => { all = o; render(); }, L.monthsBetween(L.addDays(t, -400), L.addDays(t, 62)))); }
   };
