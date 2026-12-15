@@ -137,7 +137,7 @@ const App = {
     const u = App.me; const admin = u.role === 'admin'; const { path } = App.route();
     const link = ([p, ic, label]) => `<a href="#${p}" class="${path === p ? 'on' : ''}"><span class="ic">${ic}</span><span>${label}</span></a>`;
     document.getElementById('app').innerHTML = `
-      ${Store.mode === 'demo' ? '<div class="testbar">🧪 テストモード（この端末だけ・本番に影響なし）<a href="./">やめる</a></div>' : ''}
+      ${Store.mode === 'demo' ? '<div class="testbar">🧪 テストモード（本番に影響なし）<a href="./">やめる</a></div>' : ''}
       <header class="topbar"><div class="brand"><img src="icon-192.png" alt="" class="bi">お弁当発注</div>
         <span class="who">${App.esc(u.name)}${admin ? '<span class="adm">管理者</span>' : ''}</span>
         <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen')" title="メニュー">☰ メニュー</button>

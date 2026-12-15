@@ -97,7 +97,7 @@
           ${nextO ? `<div class="row"><span class="tdot" style="background:${App.typeColor(nextO.type_id).c};width:16px;height:16px"></span><b style="font-size:1.15rem">${esc(App.type(nextO.type_id).name)}</b><span class="muted small">${esc(App.site(nextO.site_id))}・${yen(nextO.price)}</span></div><p class="small muted" style="margin:6px 0 0">変更・キャンセルは「注文」から（${esc(App.M.settings.deadline)}まで）</p>`
             : `<a class="btn pri big" href="#/order?quick=${next}">${md(next)} の分を注文する</a>`}</div>` : ''}
         <div class="card"><div class="row between"><h2 style="margin:0">今後の注文</h2><a href="#/order" class="small">カレンダーで注文 ›</a></div>
-          <div class="list">${upcoming.filter((o) => o.date !== next).length ? upcoming.filter((o) => o.date !== next).map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow">${esc(App.type(o.type_id).name)}<span class="muted small">（${esc(App.site(o.site_id))}）</span></span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">ほかの予定はありません</p>'}</div></div>`;
+          <div class="list">${upcoming.filter((o) => o.date !== next).length ? upcoming.filter((o) => o.date !== next).map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow one">${esc(App.type(o.type_id).name)}${o.site_id !== App.me.site_id ? `<span class="muted small">・${esc(App.site(o.site_id))}</span>` : ''}</span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">ほかの予定はありません</p>'}</div></div>`;
       const pk = $('#pk', el); if (pk) pk.onclick = () => App.run(() => L.pickup(App.me, t), '受け取りを記録しました');
       const upk = $('#unpk', el); if (upk) upk.onclick = async () => { if (await App.confirm('受け取りの取り消し', '受け取りチェックを取り消します。', '取り消す', true)) App.run(() => L.unpickup(App.me, t), '受け取りを取り消しました').catch(() => {}); };
       if (isAdmin) { if (!aUnsub) setADate(aDate); else drawPhone(); }
@@ -268,7 +268,7 @@
         <div class="stat"><div class="k">キャンセル</div><div class="v">${cx.length}<small>件</small></div></div></div>
         ${cx.length ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sm" id="hideAll">🗑 キャンセル分を履歴から消す（${cx.length}件）</button></div>` : ''}
         <div class="list">${rows.length ? rows.map((o) => `<div class="it" style="align-items:flex-start"><span class="tdot" style="margin-top:6px;background:${App.typeColor(o.type_id).c}"></span><div class="nowrap" style="width:84px"><b>${md(o.date)}</b></div>
-          <div class="grow"><div>${esc(App.type(o.type_id).name)} <span class="muted small">${esc(App.site(o.site_id))}・${yen(o.price)}</span></div>
+          <div class="grow" style="min-width:0"><div class="one"><b>${esc(App.type(o.type_id).name)}</b></div><div class="muted small nowrap">${esc(App.site(o.site_id))}・${yen(o.price)}</div>
           ${o.cancel_reason ? `<div class="small muted">キャンセル理由：${esc(o.cancel_reason)}</div>` : ''}
           <details><summary class="small muted" style="cursor:pointer">変更履歴</summary>${(o.log || []).map(logLine).join('')}</details>
           ${o.status === 'cancelled' ? `<button class="btn sm" data-hide="${esc(o.id)}" style="margin-top:6px;white-space:nowrap">🗑 消す</button>` : ''}</div>
