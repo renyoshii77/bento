@@ -169,7 +169,7 @@ const App = {
 
   renderLogin(msg) {
     document.getElementById('app').innerHTML = `
-      <div class="login"><div class="logo"><img src="icon-192.png" alt="" class="mk"><h1>お弁当発注・管理</h1><p class="muted small">社員番号と個人パスワードでログインしてください</p></div>
+      <div class="login"><div class="logo"><img src="icon-192.png" alt="" class="mk"><h1>お弁当発注</h1><p class="muted small">社員番号と個人パスワードでログインしてください</p></div>
       <form class="card" id="loginForm" autocomplete="on">
         <div class="field"><label class="f" for="le">社員番号</label><input class="input" id="le" name="username" autocomplete="username" inputmode="latin" placeholder="例：E0001" required></div>
         <div class="field"><label class="f" for="lp">パスワード</label><input class="input" id="lp" type="password" autocomplete="current-password" required></div>
