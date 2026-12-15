@@ -83,7 +83,7 @@ service cloud.firestore {
 
     // ---------- 注文（1人1日1件。文書ID = 社員番号_日付） ----------
     match /orders/{id} {
-      allow read: if isAdmin() || (active() && resource.data.emp == myEmp());
+      allow read: if isAdmin() || (active() && (resource == null || resource.data.emp == myEmp()));
       allow create: if isAdmin() || (active()
         && request.resource.data.emp == myEmp()
         && id == myEmp() + '_' + request.resource.data.date

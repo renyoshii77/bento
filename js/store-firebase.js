@@ -136,11 +136,13 @@ window.Store = (() => {
 
     // ---------- 注文 ----------
     async createOrder(id, data) {
-      return wrap(() => db.runTransaction(async (t) => {
+      return wrap(async () => {
         const r = db.doc('orders/' + id);
-        if ((await t.get(r)).exists) throw L.err('既に注文済みです');
-        t.set(r, data);
-      }));
+        let exists = false;
+        try { exists = (await r.get()).exists; } catch (_) { /* まだ無い注文は一般の人には読めない＝未注文 */ }
+        if (exists) throw L.err('既に注文済みです');
+        await r.set(data); // 新規作成はルールで「締切前・営業日・正しい価格」を確認
+      });
     },
     async updateOrder(id, patch) { return wrap(() => db.doc('orders/' + id).update(patch)); },
     async ordersOfEmp(emp) { return docs(await db.collection('orders').where('emp', '==', emp).get()); },
