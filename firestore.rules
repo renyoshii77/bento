@@ -57,8 +57,10 @@ service cloud.firestore {
 
     // ---------- マスタ・設定・カレンダー・メニュー ----------
     match /config/{doc} { allow read: if active(); allow write: if isAdmin() || inSetup(); }
-    match /sites/{id} { allow read: if active(); allow write: if isAdmin() || inSetup(); }
-    match /depts/{id} { allow read: if active(); allow write: if isAdmin() || inSetup(); }
+    match /sites/{id} { allow read: if true; // 届け先の名前（はじめての登録画面で選ぶため公開）
+      allow write: if isAdmin() || inSetup(); }
+    match /depts/{id} { allow read: if true; // 部署の名前（同上）
+      allow write: if isAdmin() || inSetup(); }
     match /types/{id} { allow read: if active(); allow write: if isAdmin() || inSetup(); }
     match /calendar/{date} { allow read: if active(); allow write: if isAdmin(); }
     match /menus/{id} { allow read: if active(); allow write: if isAdmin(); }
@@ -78,7 +80,7 @@ service cloud.firestore {
       // 本人のパスワード登録（はじめて・再登録）
       allow update: if signedIn() && resource.data.pending == true && claimingEmp() == emp
         && request.resource.data.pending == false && request.resource.data.uid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pending', 'uid', 'must_change', 'updated_at']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pending', 'uid', 'must_change', 'updated_at', 'dept_id', 'site_id', 'needs_profile']);
     }
 
     // ---------- 注文（1人1日1件。文書ID = 社員番号_日付） ----------

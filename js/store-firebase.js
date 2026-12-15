@@ -57,7 +57,13 @@ window.Store = (() => {
       throw L.err(last && last.code === 'auth/too-many-requests' ? 'ログインの失敗が続いたため、しばらく時間をおいてから再度お試しください' : '社員番号またはパスワードが正しくありません');
     },
     // 本人によるパスワード登録（はじめて・再登録）：社員番号＋氏名が管理者の登録内容と一致すれば登録できる
-    async register(empNo, name, pw) {
+    // 登録画面用：部署と届け先の一覧（ログイン前でも読める）
+    async publicLists() {
+      const [s, d] = await Promise.all([db.collection('sites').get(), db.collection('depts').get()]);
+      const f = (q) => docs(q).filter((x) => x.active).sort((a, b) => (a.sort || 0) - (b.sort || 0));
+      return { sites: f(s), depts: f(d) };
+    },
+    async register(empNo, name, pw, prof = {}) {
       empNo = String(empNo).trim();
       const l = await db.doc('login/' + empNo).get();
       if (!l.exists) throw L.err('この社員番号は登録されていません。管理者に確認してください');
@@ -67,7 +73,7 @@ window.Store = (() => {
       try {
         const u = cred.user; const b = db.batch(); const now = L.jst().datetime;
         b.set(db.doc('auth/' + u.uid), { emp: empNo, name: nameKey(name) });
-        b.update(db.doc('employees/' + empNo), { pending: false, must_change: false, uid: u.uid, updated_at: now });
+        b.update(db.doc('employees/' + empNo), { pending: false, must_change: false, uid: u.uid, updated_at: now, ...(prof.site_id ? { dept_id: prof.dept_id || null, site_id: prof.site_id, needs_profile: false } : {}) });
         b.set(db.doc('login/' + empNo), { email: u.email });
         await b.commit();
         registering = false; await handleUser(auth.currentUser);

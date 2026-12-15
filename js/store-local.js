@@ -54,13 +54,14 @@ window.Store = (() => {
       me = { ...clone(e), emp: e.emp_no }; userCbs.forEach((cb) => cb(me));
     },
     async logout() { try { localStorage.removeItem(KEY + '_me'); } catch (_) {} me = null; userCbs.forEach((cb) => cb(null)); },
-    async register(empNo, name, pw) {
+    async publicLists() { const f = (c) => list(c).filter((x) => x.active); return { sites: f('sites'), depts: f('depts') }; },
+    async register(empNo, name, pw, prof = {}) {
       const e = D.employees[String(empNo).trim()];
       if (!e) throw L.err('この社員番号は登録されていません。管理者に確認してください');
       if (!e.pending) throw L.err('この社員番号は既にパスワード登録済みです。忘れた場合は管理者に「パスワード再登録」を頼んでください');
       const k = (s) => String(s || '').replace(/[ 　]/g, '');
       if (k(e.name) !== k(name)) throw L.err('社員番号と氏名が登録内容と一致しません（氏名は漢字フルネーム）');
-      D.pw[e.emp_no] = h(pw); e.pending = false; save();
+      D.pw[e.emp_no] = h(pw); e.pending = false; if (prof.site_id) Object.assign(e, { dept_id: prof.dept_id || null, site_id: prof.site_id, needs_profile: false }); save();
       return this.login(e.emp_no, pw);
     },
     async createEmployees(list) { let n = 0; const now = L.jst().datetime; for (const x of list) { if (D.employees[x.emp_no]) continue; D.employees[x.emp_no] = { emp_no: x.emp_no, name: x.name, role: x.role, dept_id: null, site_id: '1', needs_profile: true, active: true, pending: true, must_change: false, created_at: now, updated_at: now }; n++; } save(); return { added: n, skipped: list.length - n }; },

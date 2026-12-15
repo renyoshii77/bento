@@ -159,7 +159,7 @@ const App = {
     App.layout();
     const main = App.$('#main');
     let page = App.pages[path];
-    if (path.startsWith('/admin') && App.me.role !== 'admin') page = null;
+    if (path.startsWith('/admin') && App.me.role !== 'admin') { App._h = '/home'; return App.render(); } // 管理者以外はホームへ
     if (!page) { main.innerHTML = '<div class="card">ページが見つかりません。<a href="#/home">ホームへ</a></div>'; return; }
     main.innerHTML = '<p class="muted">読み込み中…</p>';
     window.scrollTo(0, 0);
@@ -210,6 +210,8 @@ const App = {
       <form class="card" id="rf" autocomplete="on">
         <div class="field"><label class="f" for="re">社員番号</label><input class="input" id="re" name="username" autocomplete="username" inputmode="latin" required></div>
         <div class="field"><label class="f" for="rn">氏名（漢字フルネーム）</label><input class="input" id="rn" autocomplete="name" placeholder="例：山田 太郎" required></div>
+        <div class="field"><label class="f" for="rd">部署</label><select class="input" id="rd" required><option value="">読み込み中…</option></select></div>
+        <div class="field"><label class="f" for="rs">いつもの届け先（お弁当を受け取る場所）</label><select class="input" id="rs" required><option value="">読み込み中…</option></select></div>
         <div class="field"><label class="f" for="r1">パスワード（4文字以上・数字4桁でもOK）</label><input class="input" id="r1" type="password" autocomplete="new-password" minlength="4" required></div>
         <div class="field"><label class="f" for="r2">パスワード（確認のためもう一度）</label><input class="input" id="r2" type="password" autocomplete="new-password" required></div>
         <div id="rerr" class="alert err hidden"></div>
@@ -218,6 +220,10 @@ const App = {
       </form>
       <p class="center"><a href="#" id="back">← ログイン画面に戻る</a></p></div>`;
     App.$('#back').onclick = (e) => { e.preventDefault(); App.renderLogin(); };
+    Store.publicLists().then(({ sites, depts }) => {
+      const o = (l) => '<option value="">選んでください</option>' + l.map((x) => `<option value="${App.esc(x.id)}">${App.esc(x.name)}</option>`).join('');
+      if (App.$('#rd')) { App.$('#rd').innerHTML = o(depts); App.$('#rs').innerHTML = o(sites); }
+    }).catch(() => { if (App.$('#rd')) { App.$('#rd').closest('.field').remove(); App.$('#rs').closest('.field').remove(); } }); // 読めない時はログイン後に選ぶ
     App.$('#rf').onsubmit = async (e) => {
       e.preventDefault();
       const err = App.$('#rerr'); err.classList.add('hidden');
@@ -227,7 +233,9 @@ const App = {
       if (p1 !== App.$('#r2').value) return show('確認用のパスワードが一致しません');
       const btn = e.submitter || App.$('#rf button[type=submit]'); btn.disabled = true;
       App._fresh = true;
-      try { await Store.register(App.$('#re').value, App.$('#rn').value, p1); }
+      const rd = App.$('#rd'); const rs = App.$('#rs');
+      if (rs && (!rs.value || !rd.value)) { btn.disabled = false; return show('部署と届け先を選んでください'); }
+      try { await Store.register(App.$('#re').value, App.$('#rn').value, p1, rs ? { dept_id: rd.value, site_id: rs.value } : {}); }
       catch (ex) { show(ex.message); btn.disabled = false; }
     };
   },
