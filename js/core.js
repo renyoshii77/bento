@@ -138,8 +138,8 @@ const App = {
     const link = ([p, ic, label]) => `<a href="#${p}" class="${path === p ? 'on' : ''}"><span class="ic">${ic}</span><span>${label}</span></a>`;
     document.getElementById('app').innerHTML = `
       ${Store.mode === 'demo' ? '<div class="testbar">🧪 テストモード（この端末だけ・本番に影響なし）<a href="./">やめる</a></div>' : ''}
-      <header class="topbar"><div class="brand">🍱 お弁当発注・管理</div>
-        <span class="who">${App.esc(u.name)}${admin ? '（管理者）' : ''}</span>
+      <header class="topbar"><div class="brand"><img src="icon-192.png" alt="" class="bi">お弁当発注</div>
+        <span class="who">${App.esc(u.name)}${admin ? '<span class="adm">管理者</span>' : ''}</span>
         <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen')" title="メニュー">☰ メニュー</button>
       </header>
       <div class="shell">
@@ -169,7 +169,7 @@ const App = {
 
   renderLogin(msg) {
     document.getElementById('app').innerHTML = `
-      <div class="login"><div class="logo"><div class="mk">🍱</div><h1>お弁当発注・管理</h1><p class="muted small">社員番号と個人パスワードでログインしてください</p></div>
+      <div class="login"><div class="logo"><img src="icon-192.png" alt="" class="mk"><h1>お弁当発注・管理</h1><p class="muted small">社員番号と個人パスワードでログインしてください</p></div>
       <form class="card" id="loginForm" autocomplete="on">
         <div class="field"><label class="f" for="le">社員番号</label><input class="input" id="le" name="username" autocomplete="username" inputmode="latin" placeholder="例：E0001" required></div>
         <div class="field"><label class="f" for="lp">パスワード</label><input class="input" id="lp" type="password" autocomplete="current-password" required></div>
@@ -206,7 +206,7 @@ const App = {
   },
   renderRegister() {
     document.getElementById('app').innerHTML = `
-      <div class="login"><div class="logo"><div class="mk">🍱</div><h1>パスワード登録</h1><p class="muted small">社員番号と氏名を入れて、自分のパスワードを決めてください</p></div>
+      <div class="login"><div class="logo"><img src="icon-192.png" alt="" class="mk"><h1>パスワード登録</h1><p class="muted small">社員番号と氏名を入れて、自分のパスワードを決めてください</p></div>
       <form class="card" id="rf" autocomplete="on">
         <div class="field"><label class="f" for="re">社員番号</label><input class="input" id="re" name="username" autocomplete="username" inputmode="latin" required></div>
         <div class="field"><label class="f" for="rn">氏名（漢字フルネーム）</label><input class="input" id="rn" autocomplete="name" placeholder="例：山田 太郎" required></div>
@@ -233,7 +233,7 @@ const App = {
   },
   renderSetup() {
     document.getElementById('app').innerHTML = `
-      <div class="login"><div class="logo"><div class="mk">🍱</div><h1>はじめの設定</h1><p class="muted small">最初の管理者アカウントを作ります（この画面は1回だけ表示されます）</p></div>
+      <div class="login"><div class="logo"><img src="icon-192.png" alt="" class="mk"><h1>はじめの設定</h1><p class="muted small">最初の管理者アカウントを作ります（この画面は1回だけ表示されます）</p></div>
       <form class="card" id="sf">
         <div class="field"><label class="f">会社名（発注書に記載）</label><input class="input" id="sc"></div>
         <div class="field"><label class="f">あなたの社員番号</label><input class="input" id="se" required></div>
