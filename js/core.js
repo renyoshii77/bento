@@ -177,11 +177,14 @@ const App = {
       </form>
       ${Store.mode === 'demo' ? `<div class="card center test"><b>🧪 テストモード</b><p class="small" style="margin:4px 0 10px">この端末の中だけで動きます。本番の注文やデータには影響しません。</p>
         <div class="row" style="justify-content:center"><button class="btn pri" id="tA" type="button">管理者で試す</button><button class="btn pri" id="tU" type="button">一般の人で試す</button></div>
-        <div class="row" style="justify-content:center;margin-top:8px"><button class="btn sm" id="tR" type="button">テストデータを最初に戻す</button><button class="btn sm" id="tX" type="button">テストをやめる</button></div></div>` : ''}
+        <div class="row" style="justify-content:center;margin-top:8px"><button class="btn sm" id="tR" type="button">テストデータを最初に戻す</button><button class="btn sm" id="tX" type="button">テストをやめる</button></div>
+        <p class="small" style="margin:10px 0 0">自分の社員番号でログインするには「テストをやめる」を押してください。</p></div>` : ''}
       <div class="card center"><b>はじめての方・パスワード再登録の方</b><p class="small muted" style="margin:4px 0 10px">自分でパスワードを決めて登録します</p>
         <button class="btn big" id="toReg" type="button">はじめての方はこちら</button></div></div>`;
     App.$('#toReg').onclick = () => App.renderRegister();
     if (Store.mode === 'demo') {
+      // テストモードでは本番のアカウントは使えないので、普通のログイン欄は隠す
+      App.$('#loginForm').style.display = 'none'; App.$('#toReg').closest('.card').style.display = 'none';
       const go = (no, pw) => { App._fresh = true; Store.login(no, pw).catch((e) => App.toast(e.message, true)); };
       App.$('#tA').onclick = () => go('A0001', 'admin1234'); App.$('#tU').onclick = () => go('E0001', 'user1234');
       App.$('#tR').onclick = () => { Store.reset(); location.reload(); };
