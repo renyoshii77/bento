@@ -98,13 +98,7 @@ const App = {
 
   // ---------- 画面遷移 ----------
   NAV: [['/home', '🏠', 'ホーム'], ['/order', '🍱', 'お弁当注文'], ['/menu', '📋', 'メニュー表'], ['/history', '🕘', '注文履歴'], ['/pickup', '✅', '受け取り確認'], ['/mypage', '👤', 'マイページ']],
-  BOTTOM: [['/home', 'home', 'ホーム'], ['/order', 'bento', '注文'], ['/menu', 'menu', 'メニュー表'], ['/mypage', 'me', 'マイページ']],
-  ICON: {
-    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/></svg>',
-    bento: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M11 6v13M11 12.5h10"/><circle cx="7" cy="12.5" r="1.6" fill="currentColor" stroke="none"/></svg>',
-    menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17H6z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>',
-    me: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.3-3.6 4.2-5.3 7.5-5.3s6.2 1.7 7.5 5.3"/></svg>',
-  },
+  BOTTOM: [['/home', '🏠', 'ホーム'], ['/order', '🍱', '注文'], ['/menu', '📋', 'メニュー表'], ['/mypage', '👤', 'マイページ']],
   ADMIN_NAV: [['/admin', '📊', 'ダッシュボード'], ['/admin/daily', '👥', '日別注文者一覧'], ['/admin/sheet', '📄', '発注書'], ['/admin/monthly', '🧮', '月別集計（給与控除）'],
     ['/admin/employees', '🪪', '従業員'], ['/admin/calendar', '📅', '会社カレンダー'], ['/admin/menus', '🖼️', 'メニュー表登録'], ['/admin/settings', '⚙️', '設定（届け先・価格・締切）']],
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
@@ -153,7 +147,7 @@ const App = {
           <div class="sec">アカウント</div>${Store.mode === 'demo' ? '<a href="./"><span class="ic">🚪</span>テストモードをやめる</a>' : '<a href="?test"><span class="ic">🧪</span>テストモードで試す</a>'}<a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a></nav>
         <main id="main"></main>
       </div>
-      <nav class="bottomnav">${App.BOTTOM.map(([p, ic, l]) => `<a href="#${p}" class="${(({ '/history': '/mypage', '/profile': '/mypage', '/password': '/mypage', '/pickup': '/home' })[path] || path) === p ? 'on' : ''}"><span class="ic">${App.ICON[ic]}</span>${l}</a>`).join('')}</nav>`;
+      <nav class="bottomnav">${App.BOTTOM.map(([p, ic, l]) => `<a href="#${p}" class="${(({ '/history': '/mypage', '/profile': '/mypage', '/password': '/mypage', '/pickup': '/home' })[path] || path) === p ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('お弁当', '').replace('受け取り確認', '受け取り')}</a>`).join('')}</nav>`;
   },
   async render() {
     App.cleanups.forEach((f) => { try { f(); } catch (_) {} }); App.cleanups = [];

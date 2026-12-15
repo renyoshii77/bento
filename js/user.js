@@ -83,14 +83,14 @@
       const nextO = next ? act.find((o) => o.date === next) : null;
       const contact = esc(App.M.settings.contact || '事務所');
       const todayBody = t ? `<div class="tname" style="margin:10px 0 2px">${esc(App.type(t.type_id).name)}</div><div class="muted small" style="margin-bottom:10px">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</div>
-          ${t.pickup_at ? `<div class="row" style="gap:14px"><span class="stamp">受取<small>${esc(t.pickup_at.slice(11, 16))}</small></span><div><b>受け取りました</b><br><button class="btn sm" id="unpk" style="margin-top:6px">間違えて押した時は取り消す</button></div></div>` : '<button class="btn pri big" id="pk">✅ 受け取りました</button>'}`
+          ${t.pickup_at ? `<div class="alert info">✔ ${esc(t.pickup_at.slice(11, 16))} に受け取りました</div><button class="btn sm" id="unpk" style="margin-top:8px">間違えて押した時は取り消す</button>` : '<button class="btn pri big" id="pk">✅ 受け取りました</button>'}`
         : !today.orderable ? '<p class="muted" style="margin:10px 0 0">今日はお休みです。</p>'
         : passed ? `<p style="margin:10px 0 0">今日の分は注文していません（${esc(App.M.settings.deadline)}で締切）。</p><p class="small muted" style="margin:4px 0 0">どうしても必要な場合は <b>${contact}</b> に連絡してください。</p>`
         : `<p style="margin:10px 0">今日の分はまだ注文していません。締切は <b>${esc(App.M.settings.deadline)}</b> です。</p><a class="btn pri big" href="#/order?quick=today">今日の分を注文する</a>`;
       el.innerHTML = `<h1>こんにちは、${esc(App.me.name)}さん</h1>${isAdmin ? '<div id="phoneBox"></div>' : ''}
         <div class="stack">${banners.join('')}</div>
         <div class="card today-big" style="margin-top:14px;${t ? App.tcStyle(t.type_id) : ''}">
-          <div class="row between tb-head"><h2 style="margin:0">今日 ${md(now.date)}</h2><span class="chip ${today.orderable ? 'none' : 'hol'}">${esc(today.label)}</span></div>
+          <div class="row between"><h2 style="margin:0">今日 ${md(now.date)}</h2><span class="chip ${today.orderable ? 'none' : 'hol'}">${esc(today.label)}</span></div>
           ${todayBody}
         </div>
         ${next ? `<div class="card"><h2 style="margin:0 0 10px">次の出勤日 ${md(next)}</h2>
@@ -292,7 +292,7 @@
       const t = orders.find((o) => o.date === now.date && o.status === 'active');
       el.innerHTML = `<h1>受け取り確認</h1><div class="card center" style="padding:28px 16px"><p class="muted">${md(now.date)}</p>
         ${!t ? '<p style="font-size:1.1rem">本日のお弁当の注文はありません。</p>'
-          : t.pickup_at ? `<div class="success" style="padding:8px"><span class="stamp" style="width:110px;height:110px;font-size:1.9rem;margin-bottom:10px">受取<small>${esc(t.pickup_at.slice(11, 16))}</small></span><h2>受け取り済みです</h2><p>${esc(App.type(t.type_id).name)}<br><span class="muted">${esc(t.pickup_at.slice(11, 16))} にチェックしました</span></p><button class="btn" id="unpk" style="margin-top:12px">間違えて押した時は取り消す</button></div>`
+          : t.pickup_at ? `<div class="success" style="padding:8px"><div class="mark" style="background:var(--pick)">✔</div><h2>受け取り済みです</h2><p>${esc(App.type(t.type_id).name)}<br><span class="muted">${esc(t.pickup_at.slice(11, 16))} にチェックしました</span></p><button class="btn" id="unpk" style="margin-top:12px">間違えて押した時は取り消す</button></div>`
           : `<div style="font-size:1.4rem;font-weight:700;color:${App.typeColor(t.type_id).d}">${esc(App.type(t.type_id).name)}</div><p class="muted">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</p>
              <button class="btn pri big" id="pk" style="min-height:84px;font-size:1.3rem">✅ 受け取りました</button><p class="small muted" style="margin-top:10px">お弁当を受け取ったら押してください。</p>`}</div>`;
       const upk = $('#unpk', el); if (upk) upk.onclick = async () => { if (await App.confirm('受け取りの取り消し', '受け取りチェックを取り消します。', '取り消す', true)) App.run(() => L.unpickup(App.me, t), '受け取りを取り消しました').catch(() => {}); };
