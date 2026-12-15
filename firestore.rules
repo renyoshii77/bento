@@ -112,7 +112,7 @@ service cloud.firestore {
           (resource.data.status == 'cancelled' && request.resource.data.hidden == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'updated_at']))
         ));
-      allow delete: if false;
+      allow delete: if isAdmin(); // 本番開始前の初期化のみ（画面の「初期化」から）
     }
   }
 }

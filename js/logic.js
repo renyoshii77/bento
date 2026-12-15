@@ -72,7 +72,7 @@ const L = {
     for (const it of items) {
       const t = M.types.find((x) => x.id === String(it.type_id));
       const ex = existing.get(it.date);
-      const action = me.emp === emp ? '注文' : '管理者が代理注文';
+      const action = me.emp === emp ? '注文' : '管理者が追加';
       const base = { emp, date: it.date, ym: it.date.slice(0, 7), hidden: false, site_id: String(site_id), type_id: String(it.type_id), price: t.price, status: 'active', cancel_reason: null, cancelled_at: null, pickup_at: null, pickup_by: null, updated_at: now.datetime };
       try {
         if (ex) await Store.updateOrder(ex.id, { ...base, log: [...(ex.log || []), L.logEntry(me, action, { to: t.name })] }); // キャンセル後の再注文
@@ -266,6 +266,31 @@ const L = {
     if (window.ExcelJS) return Promise.resolve();
     if (!L._xl) L._xl = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload = () => res(); s.onerror = () => { L._xl = null; rej(L.err('Excel機能を読み込めませんでした（通信環境を確認してください）')); }; document.head.appendChild(s); });
     return L._xl;
+  },
+  // 複数シートのExcel（データの控え用）
+  async xlsxBook(sheets) {
+    await L.loadExcel();
+    const wb = new ExcelJS.Workbook();
+    for (const { name, headers, rows } of sheets) {
+      const ws = wb.addWorksheet(name.slice(0, 31)); const h = ws.addRow(headers); h.font = { bold: true };
+      rows.forEach((r) => ws.addRow(r)); ws.columns.forEach((c, i) => { c.width = Math.max(10, Math.min(30, String(headers[i] || '').length * 2 + 4)); }); ws.views = [{ state: 'frozen', ySplit: 1 }];
+    }
+    return new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  },
+  // 名簿（社員番号・氏名・権限）を読み取る
+  parseEmployeeTable(rows) {
+    const hi = rows.findIndex((r) => r.some((c) => /社員番号/.test(c)) && r.some((c) => /氏名|名前/.test(c)));
+    if (hi < 0) throw L.err('1行目に「社員番号」「氏名」の見出しがある表にしてください');
+    const H = rows[hi]; const ci = (re) => H.findIndex((c) => re.test(c));
+    const cNo = ci(/社員番号/); const cNm = ci(/氏名|名前/); const cRl = ci(/権限/);
+    const seen = new Set();
+    return rows.slice(hi + 1).filter((r) => r.some((c) => String(c).trim())).map((r, i) => {
+      const no = String(r[cNo] || '').trim(); const name = String(r[cNm] || '').trim().replace(/　/g, ' ');
+      const role = cRl >= 0 && /管理/.test(r[cRl] || '') ? 'admin' : 'user'; const errors = [];
+      if (!/^[A-Za-z0-9_-]+$/.test(no)) errors.push('社員番号は英数字'); if (!name) errors.push('氏名がない');
+      if (seen.has(no)) errors.push('表の中で重複'); seen.add(no);
+      return { line: hi + i + 2, emp_no: no, name, role, errors };
+    });
   },
   async xlsx(sheetName, headers, rows) {
     await L.loadExcel();

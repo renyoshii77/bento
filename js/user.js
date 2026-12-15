@@ -37,7 +37,7 @@
     let next = null; for (let i = 1; i <= 20; i++) { const d = L.addDays(now.date, i); if (L.dayInfo(d, cal).orderable) { next = d; break; } }
     // 管理者はホームの一番上に「業者に伝える数」と「注文した人・受け取り」を表示（日付を切り替えられる）
     const isAdmin = App.me.role === 'admin';
-    let aDate = now.date; let phoneOrders = null; let aUnsub = null; let em = new Map();
+    let aDate = now.date; let phoneOrders = null; let aUnsub = null; let em = new Map(); const openSites = new Set();
     const drawPhone = () => {
       const b = $('#phoneBox', el); if (!b || !App.phoneCard) return;
       const btn = (d, label) => `<button data-ad="${d}" class="${aDate === d ? 'on' : ''}">${label}<br><small>${md(d)}</small></button>`;
@@ -50,12 +50,13 @@
         const sorted = (list) => list.slice().sort((x, y) => (x.pickup_at ? 1 : 0) - (y.pickup_at ? 1 : 0) || String(x.type_id).localeCompare(String(y.type_id)) || String(x.emp).localeCompare(String(y.emp)));
         const row = (o) => { const c = App.typeColor(o.type_id); return `<div class="it"><span class="tdot" style="background:${c.c}"></span><b class="grow">${esc((em.get(o.emp) || {}).name || o.emp)}</b><span class="small" style="color:${c.d}">${esc(App.type(o.type_id).name)}</span>
           ${isToday ? (o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未受け取り</span>') : ''}</div>`; };
-        const people = `<div class="card"><div class="row between"><h2 style="margin:0">👥 注文した人（${act.length}人）</h2>
+        const people = `<div class="card"><div class="row between"><h2 style="margin:0">👥 注文した人（${act.length}人）</h2><a class="small" href="#/admin/daily?date=${aDate}">一覧・追加 ›</a>
             ${isToday && act.length ? `<span class="chip ${picked === act.length ? 'pick' : 'warn'}">受け取り ${picked}/${act.length}人</span>` : ''}</div>
-          ${act.length ? App.M.sites.filter((x) => x.active || act.some((o) => o.site_id === x.id)).map((x) => { const l = act.filter((o) => o.site_id === x.id); return l.length ? `<h3 style="margin:12px 0 0">${esc(x.name)}（${l.length}人）</h3><div class="list">${sorted(l).map(row).join('')}</div>` : ''; }).join('')
+          ${act.length ? App.M.sites.filter((x) => x.active || act.some((o) => o.site_id === x.id)).map((x) => { const l = act.filter((o) => o.site_id === x.id); const un = l.filter((o) => !o.pickup_at).length; return l.length ? `<details class="site" data-site="${x.id}" ${openSites.has(x.id) ? 'open' : ''}><summary>${esc(x.name)}（${l.length}人${isToday ? `・<span style="color:${un ? 'var(--cancel)' : 'var(--ok)'}">未受け取り ${un}人</span>` : ''}）</summary><div class="list">${sorted(l).map(row).join('')}</div></details>` : ''; }).join('')
             : '<p class="muted">この日の注文はまだありません。</p>'}</div>`;
         b.innerHTML = head + App.phoneCard(phoneOrders, aDate) + people; App.bindCopy(b);
       }
+      $$('details.site', b).forEach((d) => d.ontoggle = () => { if (d.open) openSites.add(d.dataset.site); else openSites.delete(d.dataset.site); });
       $$('[data-ad]', b).forEach((x) => x.onclick = () => setADate(x.dataset.ad));
       $$('[data-mv]', b).forEach((x) => x.onclick = () => setADate(L.addDays(aDate, Number(x.dataset.mv))));
     };
@@ -77,20 +78,25 @@
       const upcoming = act.filter((o) => o.date > now.date).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 7);
       const passed = L.deadlinePassed(now.date, now, dl());
       const banners = [];
-      if (today.orderable && !t && !passed) banners.push(`<div class="alert">本日分の注文締切は <b>${esc(App.M.settings.deadline)}</b> です。<a href="#/order?quick=today">今日のお弁当を注文する</a></div>`);
-      if (today.orderable && !t && passed) banners.push(`<div class="alert">本日分の注文は <b>${esc(App.M.settings.deadline)}</b> で締め切りました。どうしても必要な場合は <b>${esc(App.M.settings.contact || '事務所')}</b> に連絡してください。</div>`);
       if (t && !t.pickup_at && now.time >= '12:00') banners.push('<div class="alert">お弁当を受け取ったら「受け取りました」を押してください。</div>');
-      if (next && !act.some((o) => o.date === next)) banners.push(`<div class="alert info">次の出勤日 ${md(next)} は未注文です。<a href="#/order?quick=${next}">注文する</a></div>`);
+      const nextO = next ? act.find((o) => o.date === next) : null;
+      const contact = esc(App.M.settings.contact || '事務所');
+      const todayBody = t ? `<div class="tname" style="margin:10px 0 2px">${esc(App.type(t.type_id).name)}</div><div class="muted small" style="margin-bottom:10px">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</div>
+          ${t.pickup_at ? `<div class="alert info">✔ ${esc(t.pickup_at.slice(11, 16))} に受け取りました</div><button class="btn sm" id="unpk" style="margin-top:8px">間違えて押した時は取り消す</button>` : '<button class="btn pri big" id="pk">✅ 受け取りました</button>'}`
+        : !today.orderable ? '<p class="muted" style="margin:10px 0 0">今日はお休みです。</p>'
+        : passed ? `<p style="margin:10px 0 0">今日の分は注文していません（${esc(App.M.settings.deadline)}で締切）。</p><p class="small muted" style="margin:4px 0 0">どうしても必要な場合は <b>${contact}</b> に連絡してください。</p>`
+        : `<p style="margin:10px 0">今日の分はまだ注文していません。締切は <b>${esc(App.M.settings.deadline)}</b> です。</p><a class="btn pri big" href="#/order?quick=today">今日の分を注文する</a>`;
       el.innerHTML = `<h1>こんにちは、${esc(App.me.name)}さん</h1>${isAdmin ? '<div id="phoneBox"></div>' : ''}
         <div class="stack">${banners.join('')}</div>
-        <div class="card" style="margin-top:14px">
-          <div class="row between"><h2 style="margin:0">本日 ${md(now.date)}</h2><span class="chip ${today.orderable ? 'none' : 'hol'}">${esc(today.label)}</span></div>
-          ${t ? `<div style="margin:12px 0" class="row between"><div><div style="font-size:1.3rem;font-weight:700;color:${App.typeColor(t.type_id).d}">${esc(App.type(t.type_id).name)}</div><div class="muted small">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</div></div>${App.orderChip(t)}</div>
-              ${t.pickup_at ? `<div class="alert info">✔ ${esc(t.pickup_at.slice(11, 16))} に受け取りチェック済みです</div><button class="btn sm" id="unpk" style="margin-top:8px">間違えて押した時は取り消す</button>` : '<button class="btn pri big" id="pk">✅ 受け取りました</button>'}`
-            : '<p class="muted">本日のお弁当は注文していません。</p>'}
+        <div class="card today-big" style="margin-top:14px;${t ? App.tcStyle(t.type_id) : ''}">
+          <div class="row between"><h2 style="margin:0">今日 ${md(now.date)}</h2><span class="chip ${today.orderable ? 'none' : 'hol'}">${esc(today.label)}</span></div>
+          ${todayBody}
         </div>
+        ${next ? `<div class="card"><h2 style="margin:0 0 10px">次の出勤日 ${md(next)}</h2>
+          ${nextO ? `<div class="row"><span class="tdot" style="background:${App.typeColor(nextO.type_id).c};width:16px;height:16px"></span><b style="font-size:1.15rem">${esc(App.type(nextO.type_id).name)}</b><span class="muted small">${esc(App.site(nextO.site_id))}・${yen(nextO.price)}</span></div><p class="small muted" style="margin:6px 0 0">変更・キャンセルは「注文」から（${esc(App.M.settings.deadline)}まで）</p>`
+            : `<a class="btn pri big" href="#/order?quick=${next}">${md(next)} の分を注文する</a>`}</div>` : ''}
         <div class="card"><div class="row between"><h2 style="margin:0">今後の注文</h2><a href="#/order" class="small">カレンダーで注文 ›</a></div>
-          <div class="list">${upcoming.length ? upcoming.map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow">${esc(App.type(o.type_id).name)}<span class="muted small">（${esc(App.site(o.site_id))}）</span></span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">予定はありません</p>'}</div></div>`;
+          <div class="list">${upcoming.filter((o) => o.date !== next).length ? upcoming.filter((o) => o.date !== next).map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow">${esc(App.type(o.type_id).name)}<span class="muted small">（${esc(App.site(o.site_id))}）</span></span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">ほかの予定はありません</p>'}</div></div>`;
       const pk = $('#pk', el); if (pk) pk.onclick = () => App.run(() => L.pickup(App.me, t), '受け取りを記録しました');
       const upk = $('#unpk', el); if (upk) upk.onclick = async () => { if (await App.confirm('受け取りの取り消し', '受け取りチェックを取り消します。', '取り消す', true)) App.run(() => L.unpickup(App.me, t), '受け取りを取り消しました').catch(() => {}); };
       if (isAdmin) { if (!aUnsub) setADate(aDate); else drawPhone(); }
@@ -129,7 +135,7 @@
       const cls = (d) => ['day', d.date === today ? 'today' : '', d.order ? (d.order.pickup_at ? 'picked' : 'ordered') : st.sel.has(d.date) ? 'sel' : !d.orderable ? 'hol' : d.deadline_passed ? 'past' : '', !d.order && d.cancelled ? 'cxl' : ''].join(' ');
       const sty = (d) => { const id = d.order ? d.order.type_id : st.sel.get(d.date); return id ? `style="${App.tcStyle(id)}"` : ''; };
       const stat = (d) => {
-        if (d.order) return d.order.pickup_at ? `✔${short(d.order.type_id)}<br>受取済` : `●${short(d.order.type_id)}`;
+        if (d.order) return d.order.pickup_at ? `✔${short(d.order.type_id)}` : short(d.order.type_id);
         if (st.sel.has(d.date)) return `★${short(st.sel.get(d.date))}`;
         if (!d.orderable) return `休${d.day_type === 'public_holiday' ? '(祝)' : d.day_type === 'temp_closed' ? '(臨時)' : ''}`;
         if (d.cancelled) return '✕取消';

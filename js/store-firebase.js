@@ -194,6 +194,35 @@ window.Store = (() => {
     // 本人が部署・いつもの届け先を選ぶ
     async saveMyProfile(data) { return wrap(async () => { await db.doc('employees/' + me.emp).update({ dept_id: data.dept_id || null, site_id: data.site_id, needs_profile: false, updated_at: L.jst().datetime }); Object.assign(me, data, { needs_profile: false }); }); },
     async updateEmployee(emp, data) { empCache = null; return wrap(() => db.doc('employees/' + emp).update({ ...data, updated_at: L.jst().datetime })); },
+    // 名簿から一括登録（既にある社員番号は飛ばす）
+    async createEmployees(list) {
+      return wrap(async () => {
+        const exist = new Set((await this.employees(true)).map((e) => e.id)); const now = L.jst().datetime; let n = 0;
+        const todo = list.filter((x) => !exist.has(x.emp_no));
+        for (let i = 0; i < todo.length; i += 200) {
+          const b = db.batch();
+          todo.slice(i, i + 200).forEach((x) => {
+            b.set(db.doc('employees/' + x.emp_no), { emp_no: x.emp_no, name: x.name, role: x.role, dept_id: null, site_id: (mc && mc.sites[0] && mc.sites[0].id) || '1', needs_profile: true, active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
+            b.set(db.doc('login/' + x.emp_no), { pending: true }); n++;
+          });
+          await b.commit();
+        }
+        empCache = null; return { added: n, skipped: list.length - n };
+      });
+    },
+    // 退職者などの削除（過去の注文は残る）
+    async deleteEmployee(e) {
+      return wrap(async () => { const b = db.batch(); b.delete(db.doc('employees/' + e.id)); b.delete(db.doc('login/' + e.id)); if (e.uid) b.delete(db.doc('auth/' + e.uid)); await b.commit(); empCache = null; });
+    },
+    // 本番開始前の初期化：注文を全部消す
+    async deleteAllOrders() {
+      return wrap(async () => {
+        const s = await db.collection('orders').get();
+        for (let i = 0; i < s.docs.length; i += 400) { const b = db.batch(); s.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
+        return s.size;
+      });
+    },
+    async allOrders() { return docs(await db.collection('orders').get()); },
     // パスワード再登録：今のパスワードを使えなくして、本人が「はじめての方」から登録し直せる状態に戻す
     async resetPassword(e) {
       return wrap(async () => {

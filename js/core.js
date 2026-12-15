@@ -98,6 +98,7 @@ const App = {
 
   // ---------- 画面遷移 ----------
   NAV: [['/home', '🏠', 'ホーム'], ['/order', '🍱', 'お弁当注文'], ['/menu', '📋', 'メニュー表'], ['/history', '🕘', '注文履歴'], ['/pickup', '✅', '受け取り確認'], ['/mypage', '👤', 'マイページ']],
+  BOTTOM: [['/home', '🏠', 'ホーム'], ['/order', '🍱', '注文'], ['/menu', '📋', 'メニュー表'], ['/mypage', '👤', 'マイページ']],
   ADMIN_NAV: [['/admin', '📊', 'ダッシュボード'], ['/admin/daily', '👥', '日別注文者一覧'], ['/admin/sheet', '📄', '発注書'], ['/admin/monthly', '🧮', '月別集計（給与控除）'],
     ['/admin/employees', '🪪', '従業員'], ['/admin/calendar', '📅', '会社カレンダー'], ['/admin/menus', '🖼️', 'メニュー表登録'], ['/admin/settings', '⚙️', '設定（届け先・価格・締切）']],
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
@@ -146,11 +147,11 @@ const App = {
           <div class="sec">アカウント</div>${Store.mode === 'demo' ? '<a href="./"><span class="ic">🚪</span>テストモードをやめる</a>' : '<a href="?test"><span class="ic">🧪</span>テストモードで試す</a>'}<a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a></nav>
         <main id="main"></main>
       </div>
-      <nav class="bottomnav">${App.NAV.map(([p, ic, l]) => `<a href="#${p}" class="${path === p ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('お弁当', '').replace('受け取り確認', '受け取り')}</a>`).join('')}</nav>`;
+      <nav class="bottomnav">${App.BOTTOM.map(([p, ic, l]) => `<a href="#${p}" class="${(({ '/history': '/mypage', '/profile': '/mypage', '/password': '/mypage', '/pickup': '/home' })[path] || path) === p ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('お弁当', '').replace('受け取り確認', '受け取り')}</a>`).join('')}</nav>`;
   },
   async render() {
     App.cleanups.forEach((f) => { try { f(); } catch (_) {} }); App.cleanups = [];
-    document.body.classList.remove('navopen');
+    document.body.classList.remove('navopen'); document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
     if (!App.me) return App.renderLogin();
     const { path, query } = App.route();
     if (App.me.must_change && path !== '/password') { App._h = '/password'; return App.render(); }
