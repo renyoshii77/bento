@@ -23,6 +23,8 @@ window.Store = (() => {
       if (!window.FIREBASE_CONFIG || !window.FIREBASE_CONFIG.apiKey) throw L.err('js/config.js に Firebase の設定が入っていません（導入方法を参照）');
       firebase.initializeApp(window.FIREBASE_CONFIG);
       auth = firebase.auth(); db = firebase.firestore();
+      // ログインはアプリ（タブ）を閉じるまで。次に開いた時は必ずパスワードを聞く
+      try { await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); } catch (_) {}
       try { await db.enablePersistence({ synchronizeTabs: true }); } catch (_) {} // 2回目以降はスマホに残したデータですぐ表示
     },
     async needsSetup() { return !(await db.doc('config/setup').get()).exists; },

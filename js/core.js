@@ -112,15 +112,15 @@ const App = {
     if (location.hash.startsWith('#/')) App._h = location.hash.slice(1);
     try { await Store.init(); }
     catch (e) { document.getElementById('app').innerHTML = `<div class="login"><div class="alert err">${App.esc(e.message)}</div></div>`; return; }
-    // 30分操作がなかったら自動でログアウト（次に開いた時にパスワードを聞く）
-    const LOCK = 30 * 60 * 1000; const KEY = 'bento_last';
+    // アプリを閉じたら次は必ずパスワード。開いたままでも、5分以上ほかのアプリにいた時・30分操作がなかった時はログアウト
+    const LOCK = 30 * 60 * 1000; const AWAY = 5 * 60 * 1000; const KEY = 'bento_last'; let hiddenAt = 0;
     const last = () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch (_) { return 0; } };
     let lastSave = 0;
     const touch = (force) => { const n = Date.now(); if (!force && n - lastSave < 20000) return; lastSave = n; try { localStorage.setItem(KEY, String(n)); } catch (_) {} };
     const expired = () => last() && Date.now() - last() > LOCK;
-    const lock = () => { App.lockMsg = '30分操作がなかったため、ログアウトしました。もう一度ログインしてください。'; Store.logout(); };
+    const lock = (msg) => { App.lockMsg = msg || 'しばらく使われていなかったため、ログアウトしました。もう一度ログインしてください。'; Store.logout(); };
     ['pointerdown', 'keydown', 'scroll'].forEach((ev) => window.addEventListener(ev, () => { if (App.me) touch(); }, { passive: true }));
-    document.addEventListener('visibilitychange', () => { if (!App.me) return; if (document.hidden) touch(true); else if (expired()) lock(); });
+    document.addEventListener('visibilitychange', () => { if (!App.me) return; if (document.hidden) { hiddenAt = Date.now(); touch(true); } else if (expired() || (hiddenAt && Date.now() - hiddenAt > AWAY)) lock(); hiddenAt = document.hidden ? hiddenAt : 0; });
     setInterval(() => { if (App.me && expired()) lock(); }, 60000);
     Store.onUser(async (me, err) => {
       if (me && !App._fresh && expired()) { App.me = null; lock(); return; }
