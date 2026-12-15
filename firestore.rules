@@ -20,7 +20,8 @@ service cloud.firestore {
       let d = request.resource.data;
       let e = get(empPath(d.emp)).data;
       return signedIn() && uid == request.auth.uid && d.keys().hasOnly(['emp', 'name'])
-        && e.pending == true && e.active == true && nameKeyOf(e) == d.name
+        && e.pending == true && e.active == true
+        && (nameKeyOf(e) == d.name || (('alias_key' in e) && e.alias_key != '' && e.alias_key == d.name))
         && getAfter(empPath(d.emp)).data.pending == false;
     }
     function claimingEmp() { return getAfter(/databases/$(db)/documents/auth/$(request.auth.uid)).data.emp; }

@@ -60,7 +60,7 @@ window.Store = (() => {
       if (!e) throw L.err('この社員番号は登録されていません。管理者に確認してください');
       if (!e.pending) throw L.err('この社員番号は既にパスワード登録済みです。忘れた場合は管理者に「パスワード再登録」を頼んでください');
       const k = (s) => L.nameKey(s);
-      if (k(e.name) !== k(name)) throw L.err('社員番号と氏名が登録内容と一致しません（会社に登録している名前で入れてください）');
+      if (k(e.name) !== k(name) && !(e.alias && k(e.alias) === k(name))) throw L.err('社員番号と氏名が登録内容と一致しません（会社に登録している名前で入れてください）');
       D.pw[e.emp_no] = h(pw); e.pending = false; if (prof.site_id) Object.assign(e, { dept_id: prof.dept_id || null, site_id: prof.site_id, needs_profile: false }); save();
       return this.login(e.emp_no, pw);
     },

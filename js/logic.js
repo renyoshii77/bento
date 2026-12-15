@@ -51,7 +51,11 @@ const L = {
   logEntry(me, action, extra = {}) { return { at: L.jst().datetime, by: me.name, action, ...extra }; },
 
   // 名前の照合用：スペース・大文字小文字・アクセント記号（ベトナム語など）を無視する
-  nameKey(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[\s　]/g, ''); },
+  // カタカナとひらがな、全角と半角も同じ扱い。「・」や「.」なども無視
+  nameKey(s) {
+    return String(s || '').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[đĐ]/g, 'd').toLowerCase()
+      .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\s　・･.,，、'’\-‐=＝]/g, '');
+  },
   // from〜to に含まれる「YYYY-MM」の一覧
   monthsBetween(from, to) { const out = []; let m = from.slice(0, 7); while (m <= to.slice(0, 7)) { out.push(m); const [y, mm] = m.split('-').map(Number); m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, '0')}`; } return out; },
   async placeOrders(me, { emp, site_id, items, adminOverride }) {
@@ -284,14 +288,15 @@ const L = {
     const hi = rows.findIndex((r) => r.some((c) => /社員番号/.test(c)) && r.some((c) => /氏名|名前/.test(c)));
     if (hi < 0) throw L.err('1行目に「社員番号」「氏名」の見出しがある表にしてください');
     const H = rows[hi]; const ci = (re) => H.findIndex((c) => re.test(c));
-    const cNo = ci(/社員番号/); const cNm = ci(/氏名|名前/); const cRl = ci(/権限/);
+    const cNo = ci(/社員番号/); const cNm = H.findIndex((c) => /氏名|名前/.test(c) && !/ローマ|別/.test(c)); const cAl = ci(/ローマ|別の書き方|別名|英語/); const cRl = ci(/権限/);
     const seen = new Set();
     return rows.slice(hi + 1).filter((r) => r.some((c) => String(c).trim())).map((r, i) => {
       const no = String(r[cNo] || '').trim(); const name = String(r[cNm] || '').trim().replace(/　/g, ' ');
       const role = cRl >= 0 && /管理/.test(r[cRl] || '') ? 'admin' : 'user'; const errors = [];
       if (!/^[A-Za-z0-9_-]+$/.test(no)) errors.push('社員番号は英数字'); if (!name) errors.push('氏名がない');
       if (seen.has(no)) errors.push('表の中で重複'); seen.add(no);
-      return { line: hi + i + 2, emp_no: no, name, role, errors };
+      const alias = cAl >= 0 ? String(r[cAl] || '').trim() : '';
+      return { line: hi + i + 2, emp_no: no, name, alias, role, errors };
     });
   },
   async xlsx(sheetName, headers, rows) {

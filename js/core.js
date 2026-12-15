@@ -210,7 +210,7 @@ const App = {
       <form class="card" id="rf" autocomplete="on">
         <div class="field"><label class="f" for="re">社員番号</label><input class="input" id="re" name="username" autocomplete="username" inputmode="latin" required></div>
         <div class="field"><label class="f" for="rn">氏名（会社に登録している名前）</label><input class="input" id="rn" autocomplete="name" placeholder="例：山田 太郎／Nguyen Van An" required></div>
-        <p class="small muted" style="margin:-6px 0 12px">スペース・大文字小文字・アクセント記号（ă, ê, ơ など）はなくても大丈夫です。</p>
+        <p class="small muted" style="margin:-6px 0 12px">カタカナでもローマ字でもOK（会社がローマ字も登録している場合）。スペース・大文字小文字・アクセント記号（ă, ê, ơ など）はなくても大丈夫です。</p>
         <div class="field"><label class="f" for="rd">部署</label><select class="input" id="rd" required><option value="">読み込み中…</option></select></div>
         <div class="field"><label class="f" for="rs">いつもの届け先（お弁当を受け取る場所）</label><select class="input" id="rs" required><option value="">読み込み中…</option></select></div>
         <div class="field"><label class="f" for="r1">パスワード（4文字以上・数字4桁でもOK）</label><input class="input" id="r1" type="password" autocomplete="new-password" minlength="4" required></div>

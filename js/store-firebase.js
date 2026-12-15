@@ -174,7 +174,7 @@ window.Store = (() => {
     // 登録済みの社員に名前の照合キーを付ける（管理者が開いた時に1回だけ）
     async fixNameKeys() {
       const s = await db.collection('employees').get(); const b = db.batch(); let n = 0;
-      s.docs.forEach((d) => { const k = nameKey(d.data().name); if (d.data().name_key !== k) { b.update(d.ref, { name_key: k }); n++; } });
+      s.docs.forEach((d) => { const k = nameKey(d.data().name); const a = nameKey(d.data().alias || ''); if (d.data().name_key !== k || d.data().alias_key !== a) { b.update(d.ref, { name_key: k, alias_key: a }); n++; } });
       if (n) await b.commit(); empCache = null; return n;
     },
     // 古い注文に「月」の印を付ける（管理者が開いた時に1回だけ）
@@ -198,14 +198,14 @@ window.Store = (() => {
         empCache = null;
         if ((await db.doc('employees/' + data.emp_no).get()).exists) throw L.err(`社員番号 ${data.emp_no} は既に登録されています`);
         const now = L.jst().datetime; const b = db.batch();
-        b.set(db.doc('employees/' + data.emp_no), { ...data, name_key: nameKey(data.name), active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
+        b.set(db.doc('employees/' + data.emp_no), { ...data, name_key: nameKey(data.name), alias_key: nameKey(data.alias || ''), active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
         b.set(db.doc('login/' + data.emp_no), { pending: true });
         await b.commit();
       });
     },
     // 本人が部署・いつもの届け先を選ぶ
     async saveMyProfile(data) { return wrap(async () => { await db.doc('employees/' + me.emp).update({ dept_id: data.dept_id || null, site_id: data.site_id, needs_profile: false, updated_at: L.jst().datetime }); Object.assign(me, data, { needs_profile: false }); }); },
-    async updateEmployee(emp, data) { empCache = null; if (data.name) data = { ...data, name_key: nameKey(data.name) }; return wrap(() => db.doc('employees/' + emp).update({ ...data, updated_at: L.jst().datetime })); },
+    async updateEmployee(emp, data) { empCache = null; if (data.name) data = { ...data, name_key: nameKey(data.name), alias_key: nameKey(data.alias || '') }; return wrap(() => db.doc('employees/' + emp).update({ ...data, updated_at: L.jst().datetime })); },
     // 名簿から一括登録（既にある社員番号は飛ばす）
     async createEmployees(list) {
       return wrap(async () => {
@@ -214,7 +214,7 @@ window.Store = (() => {
         for (let i = 0; i < todo.length; i += 200) {
           const b = db.batch();
           todo.slice(i, i + 200).forEach((x) => {
-            b.set(db.doc('employees/' + x.emp_no), { emp_no: x.emp_no, name: x.name, name_key: nameKey(x.name), role: x.role, dept_id: null, site_id: (mc && mc.sites[0] && mc.sites[0].id) || '1', needs_profile: true, active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
+            b.set(db.doc('employees/' + x.emp_no), { emp_no: x.emp_no, name: x.name, alias: x.alias || '', name_key: nameKey(x.name), alias_key: nameKey(x.alias || ''), role: x.role, dept_id: null, site_id: (mc && mc.sites[0] && mc.sites[0].id) || '1', needs_profile: true, active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
             b.set(db.doc('login/' + x.emp_no), { pending: true }); n++;
           });
           await b.commit();

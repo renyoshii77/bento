@@ -111,9 +111,9 @@
   };
   // 名簿（Excel/CSV）から一括登録
   function importEmployees(done) {
-    const H = ['社員番号', '氏名', '権限']; const R = [['E0101', '山田 太郎', '一般'], ['E0102', '佐藤 花子', '一般']];
+    const H = ['社員番号', '氏名', 'ローマ字', '権限']; const R = [['E0101', '山田 太郎', '', '一般'], ['E0102', 'グエン ヴァン アン', 'Nguyen Van An', '一般']];
     let list = [];
-    App.modal('Excelで一括登録', `<p class="small" style="margin-top:0">1行目に「<b>社員番号・氏名</b>」（「権限」は任意。空なら一般）の見出しがある Excel(.xlsx)・CSV を選んでください。部署と届け先は本人が最初のログインで選びます。</p>
+    App.modal('Excelで一括登録', `<p class="small" style="margin-top:0">1行目に「<b>社員番号・氏名</b>」（「ローマ字」「権限」は任意。権限が空なら一般）の見出しがある Excel(.xlsx)・CSV を選んでください。部署と届け先は本人が最初のログインで選びます。</p>
       <div class="row"><button class="btn sm" id="tx">ひな形(Excel)</button></div>
       <div class="field" style="margin-top:10px"><input type="file" class="input" id="f" accept=".xlsx,.csv"></div><div id="pv"></div>`, {
       wide: true,
@@ -127,7 +127,7 @@
             const ok = list.filter((x) => !x.errors.length && !exist.has(x.emp_no));
             $('#pv', m).innerHTML = `<p><b>${list.length}行</b>：新しく登録 <b>${ok.length}人</b>／登録済みで飛ばす ${list.filter((x) => exist.has(x.emp_no)).length}人／エラー ${list.filter((x) => x.errors.length).length}行</p>
               <div class="tablewrap" style="max-height:40vh"><table class="t"><thead><tr><th>行</th><th>社員番号</th><th>氏名</th><th>権限</th><th>状態</th></tr></thead><tbody>
-              ${list.map((x) => `<tr><td>${x.line}</td><td>${esc(x.emp_no)}</td><td>${esc(x.name)}</td><td>${x.role === 'admin' ? '管理者' : '一般'}</td><td>${x.errors.length ? `<span class="chip cancel">${esc(x.errors.join('・'))}</span>` : exist.has(x.emp_no) ? '<span class="chip none">登録済み</span>' : '<span class="chip ok">新規</span>'}</td></tr>`).join('')}</tbody></table></div>
+              ${list.map((x) => `<tr><td>${x.line}</td><td>${esc(x.emp_no)}</td><td>${esc(x.name)}${x.alias ? `<div class="small muted">${esc(x.alias)}</div>` : ''}</td><td>${x.role === 'admin' ? '管理者' : '一般'}</td><td>${x.errors.length ? `<span class="chip cancel">${esc(x.errors.join('・'))}</span>` : exist.has(x.emp_no) ? '<span class="chip none">登録済み</span>' : '<span class="chip ok">新規</span>'}</td></tr>`).join('')}</tbody></table></div>
               <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok" ${ok.length ? '' : 'disabled'}>${ok.length}人を登録する</button></div>`;
             $('[data-a=no]', m).onclick = () => close();
             $('[data-a=ok]', m).onclick = async () => { const r = await App.run(() => Store.createEmployees(ok)); close(); await App.alertBox('一括登録しました', `${r.added}人を登録しました。<br>各自に、URLと社員番号を伝えてください。ログイン画面の「はじめての方はこちら」から本人がパスワードを登録します。`); done(); };
@@ -262,7 +262,7 @@
       el.innerHTML = `${head('従業員', '<button class="btn sm" id="imp">📥 Excelで一括登録</button><button class="btn pri sm" id="add">＋ 新規登録</button>')}
         <div class="card"><div class="row"><input class="input grow" id="q" placeholder="氏名・社員番号で検索" value="${esc(q)}" style="min-width:200px"><label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> 無効（退職者）も表示</label></div>
         <div class="tablewrap" style="margin-top:10px"><table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
-        ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
+        ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}${e.alias ? `<div class="small muted">${esc(e.alias)}</div>` : ''}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
           <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}</td><td>${e.active ? (e.pending ? '<span class="chip none">パスワード未登録</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>
           <td class="nowrap"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button><button class="btn sm danger" data-rm="${esc(e.id)}">削除</button>`}</td></tr>`).join('')}</tbody></table></div>
         <p class="small muted">無効化するとログインできなくなります（過去の注文は残ります）。無効にした人は「削除」で一覧から消せます（注文の記録は残ります）。</p></div>`;
@@ -286,6 +286,7 @@
     const form = (e) => App.modal(e ? '従業員の編集' : '従業員の新規登録', `
       <div class="grid md-g2"><div class="field"><label class="f">社員番号 *（ログインに使用）</label><input class="input" id="no" value="${esc(e ? e.id : '')}" ${e ? 'disabled' : ''}></div>
       <div class="field"><label class="f">氏名 *</label><input class="input" id="nm" value="${esc(e ? e.name : '')}"></div>
+      <div class="field"><label class="f">別の書き方（任意・ローマ字など）</label><input class="input" id="al" value="${esc(e ? e.alias || '' : '')}" placeholder="例：Nguyen Van An"><div class="small muted">カタカナで登録した外国籍の人は、本人が打てる書き方（ローマ字）も入れてください。どちらでも登録できます。</div></div>
       ${e ? '' : '<div class="alert info" style="grid-column:1/-1">部署と届け先は、本人が最初のログインの時に自分で選びます。</div>'}
       <div class="field" ${e ? '' : 'hidden'}><label class="f">部署</label><select class="input" id="dp"><option value="">（未設定）</option>${App.M.depts.filter((d) => d.active || (e && d.id === e.dept_id)).map((d) => `<option value="${d.id}" ${e && e.dept_id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
       <div class="field" ${e ? '' : 'hidden'}><label class="f">いつもの届け先 *</label><select class="input" id="st">${siteOpts(e ? e.site_id : activeSites()[0].id)}</select></div>
@@ -295,8 +296,9 @@
       onOpen: (m, close) => {
         $('[data-a=no]', m).onclick = () => close();
         $('[data-a=ok]', m).onclick = async () => {
-          const data = e ? { name: $('#nm', m).value.trim().replace(/　/g, ' '), dept_id: $('#dp', m).value || null, site_id: $('#st', m).value, role: $('#rl', m).value }
-            : { name: $('#nm', m).value.trim().replace(/　/g, ' '), dept_id: null, site_id: activeSites()[0].id, role: $('#rl', m).value, needs_profile: true };
+          const alias = $('#al', m).value.trim();
+          const data = e ? { name: $('#nm', m).value.trim().replace(/　/g, ' '), alias, dept_id: $('#dp', m).value || null, site_id: $('#st', m).value, role: $('#rl', m).value }
+            : { name: $('#nm', m).value.trim().replace(/　/g, ' '), alias, dept_id: null, site_id: activeSites()[0].id, role: $('#rl', m).value, needs_profile: true };
           if (!data.name) return App.toast('氏名を入力してください', true);
           if (e) { if (e.id === App.me.emp && data.role !== 'admin') return App.toast('自分の管理者権限は外せません', true); await App.run(() => Store.updateEmployee(e.id, data), '保存しました'); close(); }
           else {
