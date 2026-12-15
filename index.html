@@ -22,9 +22,10 @@
 <script src="js/config.js"></script>
 <script src="js/logic.js"></script>
 <script src="js/store-firebase.js"></script>
+<script>if (/[?&]test\b/.test(location.search)) document.write('<script src="js/store-local.js"><\/script>'); // テストモード（この端末の中だけで動く）</script>
 <script src="js/core.js"></script>
 <script src="js/user.js"></script>
 <script src="js/admin.js"></script>
-<script>App.start();</script>
+<script>App.start(); if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

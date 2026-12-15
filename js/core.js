@@ -136,6 +136,7 @@ const App = {
     const u = App.me; const admin = u.role === 'admin'; const { path } = App.route();
     const link = ([p, ic, label]) => `<a href="#${p}" class="${path === p ? 'on' : ''}"><span class="ic">${ic}</span><span>${label}</span></a>`;
     document.getElementById('app').innerHTML = `
+      ${Store.mode === 'demo' ? '<div class="testbar">🧪 テストモード（この端末だけ・本番に影響なし）<a href="./">やめる</a></div>' : ''}
       <header class="topbar"><div class="brand">🍱 お弁当発注・管理</div>
         <span class="who">${App.esc(u.name)}${admin ? '（管理者）' : ''}</span>
         <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen')" title="メニュー">☰ メニュー</button>
@@ -174,9 +175,21 @@ const App = {
         <button class="btn pri big" type="submit" style="margin-top:6px">ログイン</button>
         <p class="small muted center" style="margin:12px 0 0">パスワードを忘れた場合は管理者へ連絡してください</p>
       </form>
+      ${Store.mode === 'demo' ? `<div class="card center test"><b>🧪 テストモード</b><p class="small" style="margin:4px 0 10px">この端末の中だけで動きます。本番の注文やデータには影響しません。</p>
+        <div class="row" style="justify-content:center"><button class="btn pri" id="tA" type="button">管理者で試す</button><button class="btn pri" id="tU" type="button">一般の人で試す</button></div>
+        <div class="row" style="justify-content:center;margin-top:8px"><button class="btn sm" id="tR" type="button">テストデータを最初に戻す</button><button class="btn sm" id="tX" type="button">テストをやめる</button></div></div>` : ''}
       <div class="card center"><b>はじめての方・パスワード再登録の方</b><p class="small muted" style="margin:4px 0 10px">自分でパスワードを決めて登録します</p>
         <button class="btn big" id="toReg" type="button">はじめての方はこちら</button></div></div>`;
     App.$('#toReg').onclick = () => App.renderRegister();
+    if (Store.mode === 'demo') {
+      const go = (no, pw) => { App._fresh = true; Store.login(no, pw).catch((e) => App.toast(e.message, true)); };
+      App.$('#tA').onclick = () => go('A0001', 'admin1234'); App.$('#tU').onclick = () => go('E0001', 'user1234');
+      App.$('#tR').onclick = () => { Store.reset(); location.reload(); };
+      App.$('#tX').onclick = () => { location.href = location.pathname; };
+    } else {
+      const f = App.$('#loginForm'); const p = document.createElement('p'); p.className = 'small center'; p.style.margin = '12px 0 0';
+      p.innerHTML = '<a href="?test">🧪 テストで試す（本番に影響なし）</a>'; f.parentNode.appendChild(p);
+    }
     App.$('#loginForm').onsubmit = async (e) => {
       e.preventDefault();
       const err = App.$('#lerr'); err.classList.add('hidden');

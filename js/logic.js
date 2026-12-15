@@ -50,16 +50,18 @@ const L = {
   // ---------- 注文操作（Store を通して保存） ----------
   logEntry(me, action, extra = {}) { return { at: L.jst().datetime, by: me.name, action, ...extra }; },
 
+  // from〜to に含まれる「YYYY-MM」の一覧
+  monthsBetween(from, to) { const out = []; let m = from.slice(0, 7); while (m <= to.slice(0, 7)) { out.push(m); const [y, mm] = m.split('-').map(Number); m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, '0')}`; } return out; },
   async placeOrders(me, { emp, site_id, items, adminOverride }) {
     const M = await Store.master(); const now = L.jst();
     const isAdmin = me.role === 'admin' && adminOverride;
     if (!items.length) throw L.err('注文する日付を選択してください');
     const dates = items.map((i) => i.date).sort();
     const cal = await Store.calendar(dates[0], dates[dates.length - 1]);
-    const existing = new Map((await Store.ordersOfEmp(emp)).map((o) => [o.date, o]));
+    const existing = new Map((await Store.ordersOfEmp(emp, [...new Set(dates.map((d) => d.slice(0, 7)))])).map((o) => [o.date, o]));
     for (const it of items) {
       if (!L.isValidDate(it.date)) throw L.err(`日付が不正です：${it.date}`);
-      if (!isAdmin && L.deadlinePassed(it.date, now, M.settings.deadline_min)) throw L.err(`${it.date} は締切を過ぎています`);
+      if (!isAdmin && L.deadlinePassed(it.date, now, M.settings.deadline_min)) throw L.err(`${it.date} は締切（${M.settings.deadline}）を過ぎています。必要な場合は${M.settings.contact || '事務所'}に連絡してください`);
       const di = L.dayInfo(it.date, cal);
       if (!isAdmin && !di.orderable) throw L.err(`${it.date} は${di.label}のため注文できません`);
       const ex = existing.get(it.date);
@@ -71,7 +73,7 @@ const L = {
       const t = M.types.find((x) => x.id === String(it.type_id));
       const ex = existing.get(it.date);
       const action = me.emp === emp ? '注文' : '管理者が代理注文';
-      const base = { emp, date: it.date, site_id: String(site_id), type_id: String(it.type_id), price: t.price, status: 'active', cancel_reason: null, cancelled_at: null, pickup_at: null, pickup_by: null, updated_at: now.datetime };
+      const base = { emp, date: it.date, ym: it.date.slice(0, 7), hidden: false, site_id: String(site_id), type_id: String(it.type_id), price: t.price, status: 'active', cancel_reason: null, cancelled_at: null, pickup_at: null, pickup_by: null, updated_at: now.datetime };
       try {
         if (ex) await Store.updateOrder(ex.id, { ...base, log: [...(ex.log || []), L.logEntry(me, action, { to: t.name })] }); // キャンセル後の再注文
         else await Store.createOrder(`${emp}_${it.date}`, { ...base, created_at: now.datetime, created_by: me.emp, log: [L.logEntry(me, action, { to: t.name })] });

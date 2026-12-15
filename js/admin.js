@@ -400,6 +400,7 @@
           <div><label class="f">当日分の注文・変更・キャンセル締切</label><input type="time" class="input" name="deadline" value="${esc(S.deadline)}" required></div>
           <div><label class="f">自社名（発注書）</label><input class="input" name="company_name" value="${esc(S.company_name || '')}"></div>
           <div><label class="f">お弁当業者名（発注書）</label><input class="input" name="vendor_name" value="${esc(S.vendor_name || '')}"></div>
+          <div><label class="f">締切後の連絡先（社員に表示）</label><input class="input" name="contact" value="${esc(S.contact || '')}" placeholder="例：事務所（内線123）"></div>
           <div><label class="f">締め日（月別集計・マイページの金額）</label><select class="input" name="close_day">${[5, 10, 15, 20, 25].map((d) => `<option value="${d}" ${Number(S.close_day ?? 15) === d ? 'selected' : ''}>毎月${d}日締め</option>`).join('')}<option value="0" ${Number(S.close_day ?? 15) === 0 ? 'selected' : ''}>月末締め</option></select></div></div>
           <button class="btn pri" style="margin-top:10px">保存</button></form>
         <div class="card"><h2>お弁当の価格</h2><p class="small muted" style="margin-top:0">変更後の新しい注文から適用されます（注文済みの金額は変わりません）。</p>
@@ -408,7 +409,7 @@
         ${mlist('sites', '届け先', M.sites)}${mlist('depts', '部署', M.depts)}`;
       $('#sf', el).onsubmit = async (e) => {
         e.preventDefault(); const f = e.target;
-        await App.run(() => Store.saveSettings({ deadline: f.deadline.value, deadline_min: L.toMin(f.deadline.value), company_name: f.company_name.value, vendor_name: f.vendor_name.value, close_day: Number(f.close_day.value) }), '保存しました'); render();
+        await App.run(() => Store.saveSettings({ deadline: f.deadline.value, deadline_min: L.toMin(f.deadline.value), company_name: f.company_name.value, vendor_name: f.vendor_name.value, contact: f.contact.value.trim(), close_day: Number(f.close_day.value) }), '保存しました'); render();
       };
       $('#savePrice', el).onclick = async () => {
         for (const i of $$('[data-price]', el)) { const v = Number(i.value); if (!Number.isInteger(v) || v < 0) return App.toast('価格は0以上の整数で入力してください', true); }

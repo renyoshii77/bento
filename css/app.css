@@ -178,3 +178,5 @@ table.t td.n,table.t th.n{text-align:right}
 .step .sn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--pri);color:#fff;font-size:.9rem;flex:none}
 .typesel.big button{min-height:64px;font-size:1rem}
 .hint{margin-top:6px;opacity:.75}
+.testbar{background:#7c4ddb;color:#fff;font-size:.8rem;padding:6px 12px;display:flex;justify-content:space-between;gap:8px}.testbar a{color:#fff;font-weight:700}
+.card.test{border:2px dashed #7c4ddb}

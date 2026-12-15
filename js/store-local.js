@@ -26,7 +26,7 @@ window.Store = (() => {
       [...today, ...days].forEach((date, i) => {
         if ((i + k) % 4 === 3) return;
         const t = String(((i + k) % 3) + 1);
-        D.orders[`${emp}_${date}`] = { emp, date, site_id: site, type_id: t, price: D.config.prices[t], status: 'active', created_at: now, created_by: emp, updated_at: now, cancel_reason: null, cancelled_at: null, pickup_at: date === now2.date && emp === 'E0002' ? now : null, pickup_by: null, log: [{ at: now, by: D.employees[emp].name, action: '注文' }] };
+        D.orders[`${emp}_${date}`] = { emp, date, ym: date.slice(0, 7), site_id: site, type_id: t, price: D.config.prices[t], status: 'active', created_at: now, created_by: emp, updated_at: now, cancel_reason: null, cancelled_at: null, pickup_at: date === now2.date && emp === 'E0002' ? now : null, pickup_by: null, log: [{ at: now, by: D.employees[emp].name, action: '注文' }] };
       });
     });
   }
@@ -80,8 +80,9 @@ window.Store = (() => {
     async setCalendarDay(date, data) { if (data) D.calendar[date] = { date, ...data }; else delete D.calendar[date]; save(); },
     async createOrder(id, data) { if (D.orders[id]) throw L.err('既に注文済みです'); D.orders[id] = clone(data); save(); },
     async updateOrder(id, patch) { D.orders[id] = { ...D.orders[id], ...clone(patch) }; save(); },
-    async ordersOfEmp(emp) { return list('orders').filter((o) => o.emp === emp); },
-    watchOrdersOfEmp(emp, cb) { const w = () => cb(list('orders').filter((o) => o.emp === emp)); watchers.push(w); w(); return () => watchers.splice(watchers.indexOf(w), 1); },
+    async ordersOfEmp(emp, months) { return list('orders').filter((o) => o.emp === emp && (!months || months.includes(o.date.slice(0, 7)))); },
+    watchOrdersOfEmp(emp, cb, months) { const w = () => cb(list('orders').filter((o) => o.emp === emp && (!months || months.includes(o.date.slice(0, 7))))); watchers.push(w); w(); return () => watchers.splice(watchers.indexOf(w), 1); },
+    async fixOrderMonths() { return 0; },
     async ordersRange(from, to) { return list('orders').filter((o) => o.date >= from && o.date <= to); },
     watchOrdersByDate(date, cb) { const w = () => cb(list('orders').filter((o) => o.date === date)); watchers.push(w); w(); return () => watchers.splice(watchers.indexOf(w), 1); },
     async employees() { return list('employees'); },

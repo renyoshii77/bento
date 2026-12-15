@@ -32,9 +32,9 @@
   // ================= ホーム =================
   P['/home'] = async (el) => {
     const now = L.jst();
-    const cal = await Store.calendar(now.date, L.addDays(now.date, 40));
+    const cal = await Store.calendar(now.date, L.addDays(now.date, 20));
     const today = L.dayInfo(now.date, cal);
-    let next = null; for (let i = 1; i <= 40; i++) { const d = L.addDays(now.date, i); if (L.dayInfo(d, cal).orderable) { next = d; break; } }
+    let next = null; for (let i = 1; i <= 20; i++) { const d = L.addDays(now.date, i); if (L.dayInfo(d, cal).orderable) { next = d; break; } }
     // 管理者はホームの一番上に「業者に伝える数」と「注文した人・受け取り」を表示（日付を切り替えられる）
     const isAdmin = App.me.role === 'admin';
     let aDate = now.date; let phoneOrders = null; let aUnsub = null; let em = new Map();
@@ -66,6 +66,7 @@
     };
     if (isAdmin) {
       em = new Map((await Store.employees()).map((e) => [e.id, e]));
+      try { if (!localStorage.getItem('bento_ym_fix')) Store.fixOrderMonths().then(() => localStorage.setItem('bento_ym_fix', '1')).catch(() => {}); } catch (_) {}
       // 今日が休みの日は、最初から次の出勤日を表示
       if (next && !today.orderable) aDate = next;
       App.watch(() => { if (aUnsub) aUnsub(); });
@@ -77,6 +78,7 @@
       const passed = L.deadlinePassed(now.date, now, dl());
       const banners = [];
       if (today.orderable && !t && !passed) banners.push(`<div class="alert">本日分の注文締切は <b>${esc(App.M.settings.deadline)}</b> です。<a href="#/order?quick=today">今日のお弁当を注文する</a></div>`);
+      if (today.orderable && !t && passed) banners.push(`<div class="alert">本日分の注文は <b>${esc(App.M.settings.deadline)}</b> で締め切りました。どうしても必要な場合は <b>${esc(App.M.settings.contact || '事務所')}</b> に連絡してください。</div>`);
       if (t && !t.pickup_at && now.time >= '12:00') banners.push('<div class="alert">お弁当を受け取ったら「受け取りました」を押してください。</div>');
       if (next && !act.some((o) => o.date === next)) banners.push(`<div class="alert info">次の出勤日 ${md(next)} は未注文です。<a href="#/order?quick=${next}">注文する</a></div>`);
       el.innerHTML = `<h1>こんにちは、${esc(App.me.name)}さん</h1>${isAdmin ? '<div id="phoneBox"></div>' : ''}
@@ -91,7 +93,7 @@
           <div class="list">${upcoming.length ? upcoming.map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow">${esc(App.type(o.type_id).name)}<span class="muted small">（${esc(App.site(o.site_id))}）</span></span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">予定はありません</p>'}</div></div>`;
       const pk = $('#pk', el); if (pk) pk.onclick = () => App.run(() => L.pickup(App.me, t), '受け取りを記録しました');
       if (isAdmin) { if (!aUnsub) setADate(aDate); else drawPhone(); }
-    }));
+    }, L.monthsBetween(now.date, L.addDays(now.date, 62))));
   };
 
   // ================= お弁当注文（カレンダー） =================
@@ -112,7 +114,7 @@
       const { start, end } = L.monthRange(st.ym); const now = L.jst(); const out = [];
       for (let d = start; d <= end; d = L.addDays(d, 1)) {
         const di = L.dayInfo(d, cal); const mine = st.orders.filter((o) => o.date === d);
-        out.push({ ...di, deadline_passed: L.deadlinePassed(d, now, dl()), order: mine.find((o) => o.status === 'active') || null, cancelled: mine.some((o) => o.status === 'cancelled'), has_menu: menus.some((m) => m.date_from <= d && m.date_to >= d) });
+        out.push({ ...di, deadline_passed: L.deadlinePassed(d, now, dl()), order: mine.find((o) => o.status === 'active') || null, cancelled: mine.some((o) => o.status === 'cancelled' && !o.hidden), has_menu: menus.some((m) => m.date_from <= d && m.date_to >= d) });
       }
       return out;
     };
@@ -130,7 +132,7 @@
         if (st.sel.has(d.date)) return `★${short(st.sel.get(d.date))}`;
         if (!d.orderable) return `休${d.day_type === 'public_holiday' ? '(祝)' : d.day_type === 'temp_closed' ? '(臨時)' : ''}`;
         if (d.cancelled) return '✕取消';
-        return d.deadline_passed ? '' : '未注文';
+        return d.deadline_passed ? (d.date === L.jst().date && d.orderable ? '締切' : '') : '未注文';
       };
       const step = (n, t) => `<div class="step"><span class="sn">${n}</span>${t}</div>`;
       el.innerHTML = `<h1>お弁当注文</h1>
@@ -157,7 +159,7 @@
       let type = o.type_id;
       App.modal(`${md(d.date)} の注文`, `
         <div class="row between"><div><div style="font-size:1.2rem;font-weight:700;color:${App.typeColor(o.type_id).d}">${esc(App.type(o.type_id).name)}</div><div class="muted small">届け先：${esc(App.site(o.site_id))}・${yen(o.price)}</div></div>${App.orderChip(o)}</div>
-        ${locked ? `<div class="alert" style="margin-top:12px">締切（${esc(M.settings.deadline)}）を過ぎたため変更・キャンセルできません。必要な場合は管理者に連絡してください。</div>`
+        ${locked ? `<div class="alert" style="margin-top:12px">締切（${esc(M.settings.deadline)}）を過ぎたため変更・キャンセルできません。必要な場合は${esc(M.settings.contact || '事務所')}に連絡してください。</div>`
           : `<h3 style="margin-top:16px">種類を変更</h3><div class="typesel colored">${typeBtns(o.type_id)}</div>
              <div class="field" style="margin-top:10px"><label class="f">届け先</label><select class="input" id="osite">${M.sites.filter((s) => s.active).map((s) => `<option value="${s.id}" ${s.id === o.site_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
              <div class="mf"><button class="btn danger" id="ocancel">注文をキャンセル</button><button class="btn pri" id="osave">変更を保存</button></div>`}
@@ -176,15 +178,15 @@
       });
     };
     const bind = (days) => {
-      $('#prev', el).onclick = async () => { st.ym = App.addMonth(st.ym, -1); await load(); render(); };
-      $('#next', el).onclick = async () => { st.ym = App.addMonth(st.ym, 1); await load(); render(); };
+      $('#prev', el).onclick = async () => { st.ym = App.addMonth(st.ym, -1); await load(); st.resub(); };
+      $('#next', el).onclick = async () => { st.ym = App.addMonth(st.ym, 1); await load(); st.resub(); };
       $('#site', el).onchange = (e) => { st.site = e.target.value; render(); };
       $$('#defType button', el).forEach((b) => b.onclick = () => { st.defType = b.dataset.t; try { localStorage.setItem('bento_type', st.defType); } catch (_) {} render(); });
       $$('.day[data-date]', el).forEach((n) => n.onclick = () => {
         const d = days.find((x) => x.date === n.dataset.date);
         if (d.order) return orderDialog(d);
         if (!d.orderable) return App.toast(`${md(d.date)} は${d.label}のため注文できません${d.note ? `（${d.note}）` : ''}`, true);
-        if (d.deadline_passed) return App.toast('締切を過ぎているため注文できません', true);
+        if (d.deadline_passed) return App.alertBox(`${md(d.date)} は締め切りました`, `<p>${d.date === L.jst().date ? '本日分' : 'この日'}の注文は <b>${esc(M.settings.deadline)}</b> で締め切りました。アプリからは注文できません。</p><div class="alert">どうしても必要な場合は、<b>${esc(M.settings.contact || '事務所')}</b> に連絡してください。</div>`);
         // 同じお弁当で選んだ日をもう一度タップ → 外す／違うお弁当を選んでからタップ → そのお弁当に変える
         if (st.sel.get(d.date) === st.defType) st.sel.delete(d.date); else st.sel.set(d.date, st.defType);
         render();
@@ -218,7 +220,10 @@
       const di = L.dayInfo(date, cal);
       if (di.orderable && !L.deadlinePassed(date, L.jst(), dl())) st.sel.set(date, st.defType);
     }
-    App.watch(Store.watchOrdersOfEmp(me.emp, (orders) => { st.orders = orders; render(); }));
+    let oUn = null;
+    const sub = () => { if (oUn) oUn(); oUn = Store.watchOrdersOfEmp(me.emp, (orders) => { st.orders = orders; render(); }, [st.ym]); };
+    st.resub = sub; sub();
+    App.watch(() => { if (oUn) oUn(); });
   };
 
   // ================= メニュー表 =================
@@ -243,25 +248,33 @@
   App.logLine = logLine;
   const cdUser = () => App.M.settings.close_day ?? 15;
   P['/history'] = async (el) => {
-    let ym = L.periodOf(L.jst().date, cdUser()); let all = [];
+    let ym = L.periodOf(L.jst().date, cdUser()); let all = []; let un = null;
     const render = () => {
       const { start, end } = L.closePeriod(ym, cdUser()); const today = L.jst().date;
-      const rows = all.filter((o) => o.date >= start && o.date <= end).sort((a, b) => (a.date < b.date ? 1 : -1));
-      const act = rows.filter((o) => o.status === 'active');
+      const rows = all.filter((o) => o.date >= start && o.date <= end && !(o.status === 'cancelled' && o.hidden)).sort((a, b) => (a.date < b.date ? 1 : -1));
+      const act = rows.filter((o) => o.status === 'active'); const cx = rows.filter((o) => o.status === 'cancelled');
       el.innerHTML = `<h1>注文履歴</h1><div class="card">
         <div class="cal-head"><button class="btn sm" id="pv">‹</button><div class="ym" style="font-size:1rem">${esc(L.periodLabel(ym, cdUser()))}</div><button class="btn sm" id="nx">›</button></div>
         <div class="grid g3" style="margin-bottom:10px"><div class="stat"><div class="k">注文</div><div class="v">${act.length}<small>件</small></div></div>
         <div class="stat"><div class="k">金額</div><div class="v" style="font-size:1.2rem">${yen(act.reduce((s, o) => s + o.price, 0))}</div></div>
-        <div class="stat"><div class="k">キャンセル</div><div class="v">${rows.length - act.length}<small>件</small></div></div></div>
+        <div class="stat"><div class="k">キャンセル</div><div class="v">${cx.length}<small>件</small></div></div></div>
+        ${cx.length ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sm" id="hideAll">🗑 キャンセル分を履歴から消す（${cx.length}件）</button></div>` : ''}
         <div class="list">${rows.length ? rows.map((o) => `<div class="it" style="align-items:flex-start"><span class="tdot" style="margin-top:6px;background:${App.typeColor(o.type_id).c}"></span><div class="nowrap" style="width:84px"><b>${md(o.date)}</b></div>
           <div class="grow"><div>${esc(App.type(o.type_id).name)} <span class="muted small">${esc(App.site(o.site_id))}・${yen(o.price)}</span></div>
           ${o.cancel_reason ? `<div class="small muted">キャンセル理由：${esc(o.cancel_reason)}</div>` : ''}
-          <details><summary class="small muted" style="cursor:pointer">変更履歴</summary>${(o.log || []).map(logLine).join('')}</details></div>
-          <div>${App.orderChip(o)}${o.status === 'active' && !o.pickup_at && o.date < today ? '<div class="chip warn" style="margin-top:4px">未受け取り</div>' : ''}</div></div>`).join('') : '<p class="muted">この月の注文はありません</p>'}</div></div>`;
-      $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
-      $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
+          <details><summary class="small muted" style="cursor:pointer">変更履歴</summary>${(o.log || []).map(logLine).join('')}</details>
+          ${o.status === 'cancelled' ? `<button class="btn sm" data-hide="${esc(o.id)}" style="margin-top:6px;white-space:nowrap">🗑 消す</button>` : ''}</div>
+          <div style="flex:none">${App.orderChip(o)}${o.status === 'active' && !o.pickup_at && o.date < today ? '<div class="chip warn" style="margin-top:4px">未受け取り</div>' : ''}</div></div>`).join('') : '<p class="muted">この期間の注文はありません</p>'}</div></div>`;
+      $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); sub(); };
+      $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); sub(); };
+      $$('[data-hide]', el).forEach((b) => b.onclick = () => App.run(() => Store.updateOrder(b.dataset.hide, { hidden: true, updated_at: L.jst().datetime }), '履歴から消しました'));
+      const ha = $('#hideAll', el); if (ha) ha.onclick = async () => {
+        if (!await App.confirm('キャンセル分を消す', `この期間のキャンセル ${cx.length}件 を履歴から消します。`, '消す')) return;
+        await App.run(async () => { for (const o of cx) await Store.updateOrder(o.id, { hidden: true, updated_at: L.jst().datetime }); }, '履歴から消しました');
+      };
     };
-    App.watch(Store.watchOrdersOfEmp(App.me.emp, (o) => { all = o; render(); }));
+    const sub = () => { const { start, end } = L.closePeriod(ym, cdUser()); if (un) un(); un = Store.watchOrdersOfEmp(App.me.emp, (o) => { all = o; render(); }, L.monthsBetween(start, end)); };
+    sub(); App.watch(() => { if (un) un(); });
   };
 
   // ================= 受け取り確認 =================
@@ -275,7 +288,7 @@
           : `<div style="font-size:1.4rem;font-weight:700;color:${App.typeColor(t.type_id).d}">${esc(App.type(t.type_id).name)}</div><p class="muted">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</p>
              <button class="btn pri big" id="pk" style="min-height:84px;font-size:1.3rem">✅ 受け取りました</button><p class="small muted" style="margin-top:10px">お弁当を受け取ったら押してください。</p>`}</div>`;
       const pk = $('#pk', el); if (pk) pk.onclick = () => { pk.disabled = true; App.run(() => L.pickup(App.me, t), '受け取りを記録しました').catch(() => { pk.disabled = false; }); };
-    }));
+    }, [now.date.slice(0, 7)]));
   };
 
   // ================= マイページ =================
@@ -288,7 +301,7 @@
       const conf = act.filter(passed); const plan = act.filter((o) => !passed(o));
       const mm = new Map(); for (const o of all.filter((x) => x.status === 'active')) { const k = L.periodOf(o.date, cdUser()); const x = mm.get(k) || { ym: k, cnt: 0, amount: 0 }; x.cnt++; x.amount += o.price; mm.set(k, x); }
       const monthly = [...mm.values()].sort((a, b) => (a.ym < b.ym ? -1 : 1)).slice(-12); const max = Math.max(1, ...monthly.map((m) => m.amount));
-      const cancels = all.filter((o) => o.status === 'cancelled').sort((a, b) => (a.cancelled_at < b.cancelled_at ? 1 : -1)).slice(0, 10);
+      const cancels = all.filter((o) => o.status === 'cancelled' && !o.hidden).sort((a, b) => (a.cancelled_at < b.cancelled_at ? 1 : -1)).slice(0, 10);
       el.innerHTML = `<h1>マイページ</h1>
         <div class="card"><dl class="kv"><dt>氏名</dt><dd>${esc(u.name)}</dd><dt>社員番号</dt><dd>${esc(u.emp_no)}</dd><dt>部署</dt><dd>${esc(App.dept(u.dept_id) || '-')}</dd><dt>いつもの届け先</dt><dd>${esc(App.site(u.site_id))}</dd></dl></div>
         <div class="card"><div class="cal-head"><button class="btn sm" id="pv">‹</button><div class="ym" style="font-size:1rem">${esc(L.periodLabel(ym, cdUser()))}</div><button class="btn sm" id="nx">›</button></div>
@@ -308,7 +321,7 @@
       $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
       $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
     };
-    App.watch(Store.watchOrdersOfEmp(App.me.emp, (o) => { all = o; render(); }));
+    { const t = L.jst().date; App.watch(Store.watchOrdersOfEmp(App.me.emp, (o) => { all = o; render(); }, L.monthsBetween(L.addDays(t, -400), L.addDays(t, 62)))); }
   };
 
   // ================= パスワード変更 =================

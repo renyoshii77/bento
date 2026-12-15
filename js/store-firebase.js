@@ -1,7 +1,7 @@
 /* データ保存（Firebase：Authentication ＋ Cloud Firestore、無料プランで動作） */
 'use strict';
 window.Store = (() => {
-  let auth, db, me = null, mc = null, mAt = 0, menuList = null, menuAt = 0; const blobs = new Map(); let registering = false, handleUser = null;
+  let auth, db, me = null, mc = null, mAt = 0, menuList = null, menuAt = 0, empCache = null, empAt = 0; const blobs = new Map(); let registering = false, handleUser = null;
   const DOMAIN = '@bento.local'; // ログイン用の内部アドレス（メールは送られない）
   const enc = (s) => String(s).split('').map((c) => (/[a-z0-9]/.test(c) ? c : '_' + c.charCodeAt(0).toString(16))).join('');
   const emailOf = (empNo, suffix = '') => `${enc(empNo)}${suffix}${DOMAIN}`;
@@ -150,16 +150,40 @@ window.Store = (() => {
       });
     },
     async updateOrder(id, patch) { return wrap(() => db.doc('orders/' + id).update(patch)); },
-    async ordersOfEmp(emp) { return docs(await db.collection('orders').where('emp', '==', emp).get()); },
-    watchOrdersOfEmp(emp, cb) { return db.collection('orders').where('emp', '==', emp).onSnapshot((s) => cb(docs(s)), () => {}); },
+    // 自分の注文は「必要な月だけ」読む（全部読むと、使うほど遅く・読み取り回数も増えるため）
+    async ordersOfEmp(emp, months) {
+      const q = db.collection('orders').where('emp', '==', emp);
+      if (!months) return docs(await q.get());
+      try { return docs(await q.where('ym', 'in', months.slice(0, 30)).get()); }
+      catch (_) { return docs(await q.get()).filter((o) => months.includes(o.date.slice(0, 7))); }
+    },
+    watchOrdersOfEmp(emp, cb, months) {
+      const q = db.collection('orders').where('emp', '==', emp);
+      if (!months) return q.onSnapshot((s) => cb(docs(s)), () => {});
+      let un = q.where('ym', 'in', months.slice(0, 30)).onSnapshot((s) => cb(docs(s)), () => {
+        un = q.onSnapshot((s) => cb(docs(s).filter((o) => months.includes(o.date.slice(0, 7)))), () => {});
+      });
+      return () => un();
+    },
+    // 古い注文に「月」の印を付ける（管理者が開いた時に1回だけ）
+    async fixOrderMonths() {
+      const s = await db.collection('orders').where('date', '>=', '2026-01-01').get();
+      const need = s.docs.filter((d) => !d.data().ym);
+      for (let i = 0; i < need.length; i += 400) { const b = db.batch(); need.slice(i, i + 400).forEach((d) => b.update(d.ref, { ym: d.data().date.slice(0, 7) })); await b.commit(); }
+      return need.length;
+    },
     async ordersRange(from, to) { return docs(await db.collection('orders').where('date', '>=', from).where('date', '<=', to).get()); },
     watchOrdersByDate(date, cb) { return db.collection('orders').where('date', '==', date).onSnapshot((s) => cb(docs(s)), () => {}); },
 
     // ---------- 従業員（管理者） ----------
-    async employees() { return docs(await db.collection('employees').get()); },
+    async employees(force) {
+      if (!force && empCache && Date.now() - empAt < 60000) return empCache;
+      empCache = docs(await db.collection('employees').get()); empAt = Date.now(); return empCache;
+    },
     // 管理者は社員番号・氏名などを登録するだけ。パスワードは本人が「はじめての方」から決める
     async createEmployee(data) {
       return wrap(async () => {
+        empCache = null;
         if ((await db.doc('employees/' + data.emp_no).get()).exists) throw L.err(`社員番号 ${data.emp_no} は既に登録されています`);
         const now = L.jst().datetime; const b = db.batch();
         b.set(db.doc('employees/' + data.emp_no), { ...data, active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
@@ -167,10 +191,11 @@ window.Store = (() => {
         await b.commit();
       });
     },
-    async updateEmployee(emp, data) { return wrap(() => db.doc('employees/' + emp).update({ ...data, updated_at: L.jst().datetime })); },
+    async updateEmployee(emp, data) { empCache = null; return wrap(() => db.doc('employees/' + emp).update({ ...data, updated_at: L.jst().datetime })); },
     // パスワード再登録：今のパスワードを使えなくして、本人が「はじめての方」から登録し直せる状態に戻す
     async resetPassword(e) {
       return wrap(async () => {
+        empCache = null;
         const b = db.batch();
         if (e.uid) b.delete(db.doc('auth/' + e.uid));
         b.set(db.doc('login/' + e.id), { pending: true });
