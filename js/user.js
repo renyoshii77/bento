@@ -35,10 +35,41 @@
     const cal = await Store.calendar(now.date, L.addDays(now.date, 40));
     const today = L.dayInfo(now.date, cal);
     let next = null; for (let i = 1; i <= 40; i++) { const d = L.addDays(now.date, i); if (L.dayInfo(d, cal).orderable) { next = d; break; } }
-    // 管理者はホームの一番上に「業者に伝える数」を表示
-    let phoneOrders = null;
-    const drawPhone = () => { const b = $('#phoneBox', el); if (b && phoneOrders && App.phoneCard) { b.innerHTML = App.phoneCard(phoneOrders, now.date); App.bindCopy(b); } };
-    if (App.me.role === 'admin') App.watch(Store.watchOrdersByDate(now.date, (o) => { phoneOrders = o; drawPhone(); }));
+    // 管理者はホームの一番上に「業者に伝える数」と「注文した人・受け取り」を表示（日付を切り替えられる）
+    const isAdmin = App.me.role === 'admin';
+    let aDate = now.date; let phoneOrders = null; let aUnsub = null; let em = new Map();
+    const drawPhone = () => {
+      const b = $('#phoneBox', el); if (!b || !App.phoneCard) return;
+      const btn = (d, label) => `<button data-ad="${d}" class="${aDate === d ? 'on' : ''}">${label}<br><small>${md(d)}</small></button>`;
+      const head = `<div class="card adbar"><div class="seg block2">${btn(now.date, '今日')}${next ? btn(next, '次の出勤日') : ''}</div>
+        <div class="row" style="margin-top:8px;justify-content:center"><button class="btn sm" data-mv="-1">‹ 前の日</button><b style="min-width:110px;text-align:center">${md(aDate)}</b><button class="btn sm" data-mv="1">次の日 ›</button></div></div>`;
+      if (!phoneOrders) { b.innerHTML = head + '<p class="muted">読み込み中…</p>'; }
+      else {
+        const act = phoneOrders.filter((o) => o.status === 'active');
+        const isToday = aDate === now.date; const picked = act.filter((o) => o.pickup_at).length;
+        const sorted = (list) => list.slice().sort((x, y) => (x.pickup_at ? 1 : 0) - (y.pickup_at ? 1 : 0) || String(x.type_id).localeCompare(String(y.type_id)) || String(x.emp).localeCompare(String(y.emp)));
+        const row = (o) => { const c = App.typeColor(o.type_id); return `<div class="it"><span class="tdot" style="background:${c.c}"></span><b class="grow">${esc((em.get(o.emp) || {}).name || o.emp)}</b><span class="small" style="color:${c.d}">${esc(App.type(o.type_id).name)}</span>
+          ${isToday ? (o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未受け取り</span>') : ''}</div>`; };
+        const people = `<div class="card"><div class="row between"><h2 style="margin:0">👥 注文した人（${act.length}人）</h2>
+            ${isToday && act.length ? `<span class="chip ${picked === act.length ? 'pick' : 'warn'}">受け取り ${picked}/${act.length}人</span>` : ''}</div>
+          ${act.length ? App.M.sites.filter((x) => x.active || act.some((o) => o.site_id === x.id)).map((x) => { const l = act.filter((o) => o.site_id === x.id); return l.length ? `<h3 style="margin:12px 0 0">${esc(x.name)}（${l.length}人）</h3><div class="list">${sorted(l).map(row).join('')}</div>` : ''; }).join('')
+            : '<p class="muted">この日の注文はまだありません。</p>'}</div>`;
+        b.innerHTML = head + App.phoneCard(phoneOrders, aDate) + people; App.bindCopy(b);
+      }
+      $$('[data-ad]', b).forEach((x) => x.onclick = () => setADate(x.dataset.ad));
+      $$('[data-mv]', b).forEach((x) => x.onclick = () => setADate(L.addDays(aDate, Number(x.dataset.mv))));
+    };
+    const setADate = (d) => {
+      aDate = d; phoneOrders = null; if (aUnsub) aUnsub();
+      aUnsub = Store.watchOrdersByDate(aDate, (o) => { if (d === aDate) { phoneOrders = o; drawPhone(); } });
+      drawPhone();
+    };
+    if (isAdmin) {
+      em = new Map((await Store.employees()).map((e) => [e.id, e]));
+      // 今日が休みの日は、最初から次の出勤日を表示
+      if (next && !today.orderable) aDate = next;
+      App.watch(() => { if (aUnsub) aUnsub(); });
+    }
     App.watch(Store.watchOrdersOfEmp(App.me.emp, (orders) => {
       const act = orders.filter((o) => o.status === 'active');
       const t = act.find((o) => o.date === now.date);
@@ -48,7 +79,7 @@
       if (today.orderable && !t && !passed) banners.push(`<div class="alert">本日分の注文締切は <b>${esc(App.M.settings.deadline)}</b> です。<a href="#/order?quick=today">今日のお弁当を注文する</a></div>`);
       if (t && !t.pickup_at && now.time >= '12:00') banners.push('<div class="alert">お弁当を受け取ったら「受け取りました」を押してください。</div>');
       if (next && !act.some((o) => o.date === next)) banners.push(`<div class="alert info">次の出勤日 ${md(next)} は未注文です。<a href="#/order?quick=${next}">注文する</a></div>`);
-      el.innerHTML = `<h1>こんにちは、${esc(App.me.name)}さん</h1>${App.me.role === 'admin' ? '<div id="phoneBox"></div>' : ''}
+      el.innerHTML = `<h1>こんにちは、${esc(App.me.name)}さん</h1>${isAdmin ? '<div id="phoneBox"></div>' : ''}
         <div class="stack">${banners.join('')}</div>
         <div class="card" style="margin-top:14px">
           <div class="row between"><h2 style="margin:0">本日 ${md(now.date)}</h2><span class="chip ${today.orderable ? 'none' : 'hol'}">${esc(today.label)}</span></div>
@@ -59,7 +90,7 @@
         <div class="card"><div class="row between"><h2 style="margin:0">今後の注文</h2><a href="#/order" class="small">カレンダーで注文 ›</a></div>
           <div class="list">${upcoming.length ? upcoming.map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow">${esc(App.type(o.type_id).name)}<span class="muted small">（${esc(App.site(o.site_id))}）</span></span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">予定はありません</p>'}</div></div>`;
       const pk = $('#pk', el); if (pk) pk.onclick = () => App.run(() => L.pickup(App.me, t), '受け取りを記録しました');
-      drawPhone();
+      if (isAdmin) { if (!aUnsub) setADate(aDate); else drawPhone(); }
     }));
   };
 
