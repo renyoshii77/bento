@@ -1,0 +1,430 @@
+/* 管理者向け画面 */
+'use strict';
+(() => {
+  const { esc, yen, md, $, $$ } = App;
+  const P = App.pages;
+  const head = (t, extra = '') => `<div class="row between" style="margin-bottom:12px"><h1 style="margin:0">${t}</h1><div class="row">${extra}</div></div>`;
+  const activeSites = () => App.M.sites.filter((s) => s.active);
+  const siteOpts = (sel, all) => (all ? `<option value="">${all}</option>` : '') + activeSites().map((s) => `<option value="${s.id}" ${String(sel) === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+  // 業者へ電話で伝える数（届け先ごと・種類ごと）
+  function phoneCard(orders, date) {
+    const act = orders.filter((o) => o.status === 'active');
+    const sites = activeSites().map((s) => ({ s, list: act.filter((o) => o.site_id === s.id) }));
+    const line = (list) => App.M.types.filter((t) => t.active || list.some((o) => o.type_id === t.id)).map((t) => ({ t, n: list.filter((o) => o.type_id === t.id).length }));
+    const text = `${md(date)}のお弁当\n` + sites.map(({ s, list }) => `${s.name}：` + line(list).map(({ t, n }) => `${t.name}${n}個`).join('、') + `（計${list.length}個）`).join('\n') + `\n合計${act.length}個`;
+    const passed = L.deadlinePassed(date, L.jst(), App.M.settings.deadline_min);
+    return `<div class="card phone"><div class="row between"><h2 style="margin:0">📞 業者に伝える数（${md(date)}）</h2>
+        ${passed ? '<span class="chip ok">締切済み・確定</span>' : `<span class="chip warn">${esc(App.M.settings.deadline)}まで変わります</span>`}</div>
+      ${sites.map(({ s, list }) => `<div class="phrow"><div class="phsite">${esc(s.name)}<span>計 <b>${list.length}</b> 個</span></div>
+        <div class="phitems">${line(list).map(({ t, n }) => { const c = App.typeColor(t.id); return `<div class="phitem" style="border-color:${c.c};background:${c.l};color:${c.d}"><span>${esc(t.name)}</span><b>${n}</b></div>`; }).join('')}</div></div>`).join('')}
+      <div class="row between" style="margin-top:8px"><span>全体の合計 <b style="font-size:1.3rem">${act.length}</b> 個</span><button class="btn sm" data-copy="${esc(text)}">📋 文字でコピー</button></div></div>`;
+  }
+  function bindCopy(root) {
+    $$('[data-copy]', root).forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy.replace(/\\n/g, '\n')); App.toast('コピーしました'); } catch (_) { App.toast('コピーできませんでした', true); } });
+  }
+  App.phoneCard = phoneCard; App.bindCopy = bindCopy;
+  async function empMap() { return new Map((await Store.employees()).map((e) => [e.id, e])); }
+  const empName = (em, id) => (em.get(id) || {}).name || id;
+
+  // ================= ダッシュボード（リアルタイム） =================
+  P['/admin'] = async (el, query) => {
+    let date = query.date || L.jst().date; let unsub = null;
+    const em = await empMap();
+    const block = (list) => {
+      const act = list.filter((o) => o.status === 'active'); const picked = act.filter((o) => o.pickup_at).length;
+      const box = (k, v, cls = '', sty = '') => `<div class="stat ${cls}" style="${sty}"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+      return `<div class="grid g4">${box('注文総数', `${act.length}<small>個</small>`, 'pri')}
+        ${App.M.types.map((t) => { const c = App.typeColor(t.id); return box(esc(t.name), `${act.filter((o) => o.type_id === t.id).length}<small>個</small>`, '', `border-left:5px solid ${c.c}`); }).join('')}
+        ${box('合計金額', yen(act.reduce((s, o) => s + o.price, 0)))}${box('キャンセル', `${list.filter((o) => o.status === 'cancelled').length}<small>件</small>`)}
+        ${box('受け取り済み', `${picked}<small>人</small>`)}${box('未受け取り', `<span style="color:${act.length - picked ? 'var(--cancel)' : 'inherit'}">${act.length - picked}</span><small>人</small>`)}</div>
+        <div class="row" style="margin-top:10px"><span class="small muted" style="width:110px">受け取り完了率</span><div class="bar grow"><i style="width:${act.length ? (picked / act.length) * 100 : 0}%"></i></div><b>${act.length ? Math.round((picked / act.length) * 1000) / 10 : 0}%</b></div>`;
+    };
+    const draw = (orders) => {
+      const passed = L.deadlinePassed(date, L.jst(), App.M.settings.deadline_min);
+      el.innerHTML = `${head('管理ダッシュボード', '<span class="live">リアルタイム更新</span>')}
+        <div class="card"><div class="row"><button class="btn sm" id="pv">‹</button><input type="date" class="input" id="dt" value="${date}" style="width:auto;min-height:42px"><button class="btn sm" id="nx">›</button><button class="btn sm" id="td">今日</button>
+          <span class="muted small">締切 ${esc(App.M.settings.deadline)}・${passed ? '<b>締切済み（この数で発注）</b>' : '受付中'}</span></div></div>
+        ${phoneCard(orders, date)}
+        <div class="card"><h2>全届け先の合計</h2>${block(orders)}</div>
+        <div class="grid md-g2" style="margin-top:14px">${activeSites().map((s) => `<div class="card" style="margin:0"><h2>届け先：${esc(s.name)}</h2>${block(orders.filter((o) => o.site_id === s.id))}
+          <div class="row" style="margin-top:10px"><a class="btn sm" href="#/admin/daily?date=${date}&site=${s.id}">注文者一覧</a><a class="btn sm" href="#/admin/daily?date=${date}&site=${s.id}&unpicked=1">未受け取り者</a><a class="btn sm" href="#/admin/sheet?date=${date}">発注書</a></div></div>`).join('')}</div>`;
+      $('#pv', el).onclick = () => go(L.addDays(date, -1)); $('#nx', el).onclick = () => go(L.addDays(date, 1));
+      $('#td', el).onclick = () => go(L.jst().date); $('#dt', el).onchange = (e) => go(e.target.value);
+      bindCopy(el);
+    };
+    const go = (d) => { date = d; if (unsub) unsub(); unsub = Store.watchOrdersByDate(date, draw); };
+    App.watch(() => unsub && unsub());
+    go(date); void em;
+  };
+
+  // ================= 日別注文者一覧 =================
+  P['/admin/daily'] = async (el, query) => {
+    const f = { date: query.date || L.jst().date, site: query.site || '', dept: '', type: '', q: '', unpicked: query.unpicked || '' };
+    const em = await empMap(); let orders = []; let unsub = null;
+    el.innerHTML = `${head('日別注文者一覧', '<span class="live">リアルタイム更新</span>')}
+      <div class="card"><div class="grid md-g3">
+        <div><label class="f">日付</label><input type="date" class="input" id="f_date" value="${f.date}"></div>
+        <div><label class="f">届け先</label><select class="input" id="f_site">${siteOpts(f.site, 'すべて')}</select></div>
+        <div><label class="f">部署</label><select class="input" id="f_dept"><option value="">すべて</option>${App.M.depts.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div>
+        <div><label class="f">種類</label><select class="input" id="f_type"><option value="">すべて</option>${App.M.types.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>
+        <div><label class="f">氏名・社員番号で検索</label><input class="input" id="f_q" placeholder="例：山田"></div></div>
+        <div class="row" style="margin-top:8px"><label class="check"><input type="checkbox" id="f_unpicked" ${f.unpicked ? 'checked' : ''}> 未受け取り者のみ</label><span class="grow"></span><button class="btn sm" id="xc">CSV出力</button><button class="btn sm" id="xx">Excel出力</button></div></div>
+      <div class="card"><div id="sum" class="small muted" style="margin-bottom:8px"></div><div class="tablewrap" id="tbl"></div></div>`;
+    const rows = () => {
+      const n = (s) => String(s || '').replace(/[\s　]/g, '');
+      return orders.map((o) => ({ ...o, e: em.get(o.emp) || { name: o.emp, emp_no: o.emp } }))
+        .filter((o) => (!f.site || o.site_id === f.site) && (!f.dept || o.e.dept_id === f.dept) && (!f.type || o.type_id === f.type) && (!f.unpicked || (o.status === 'active' && !o.pickup_at)) && (!f.q || n(o.e.name).includes(n(f.q)) || String(o.emp).includes(f.q)))
+        .sort((a, b) => (a.status < b.status ? -1 : a.status > b.status ? 1 : String(a.emp).localeCompare(String(b.emp))));
+    };
+    const draw = () => {
+      const r = rows(); const act = r.filter((o) => o.status === 'active');
+      $('#sum', el).textContent = `${r.length}件（注文 ${act.length} / 受け取り済み ${act.filter((o) => o.pickup_at).length} / 未受け取り ${act.filter((o) => !o.pickup_at).length} / 合計 ${yen(act.reduce((s, o) => s + o.price, 0))}）`;
+      $('#tbl', el).innerHTML = `<table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>届け先</th><th>注文内容</th><th class="n">金額</th><th>注文日時</th><th>状態</th><th>受け取り</th><th>操作</th></tr></thead><tbody>
+        ${r.map((o) => `<tr><td>${esc(o.emp)}</td><td class="nowrap">${esc(o.e.name)}</td><td>${esc(App.dept(o.e.dept_id))}</td><td>${esc(App.site(o.site_id))}</td>
+          <td class="nowrap"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span>${esc(App.type(o.type_id).name)}</td><td class="n">${yen(o.price)}</td><td class="small nowrap">${esc((o.created_at || '').slice(5, 16))}</td>
+          <td>${o.status === 'active' ? '<span class="chip ok">● 注文済み</span>' : `<span class="chip cancel">✕ 取消</span>${o.cancel_reason ? `<div class="small muted">${esc(o.cancel_reason)}</div>` : ''}`}</td>
+          <td class="nowrap">${o.status !== 'active' ? '-' : o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未</span>'}</td>
+          <td class="nowrap">${o.status === 'active' ? `${o.pickup_at ? `<button class="btn sm" data-a="unpick" data-id="${o.id}">チェック取消</button>` : `<button class="btn sm" data-a="pick" data-id="${o.id}">代理チェック</button>`}<button class="btn sm" data-a="edit" data-id="${o.id}">変更</button><button class="btn sm danger" data-a="cancel" data-id="${o.id}">取消</button>` : ''}<button class="btn sm" data-a="log" data-id="${o.id}">履歴</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted center">該当する注文はありません</td></tr>'}</tbody></table>`;
+      $$('[data-a]', el).forEach((b) => b.onclick = () => act(b.dataset.a, r.find((o) => o.id === b.dataset.id)));
+    };
+    const act = async (a, o) => {
+      const me = App.me;
+      if (a === 'pick' && await App.confirm('代理チェック', `${esc(o.e.name)} さんの受け取りを代理でチェックします。`, 'チェックする')) await App.run(() => L.pickup(me, o), 'チェックしました');
+      if (a === 'unpick' && await App.confirm('チェック取消', '受け取りチェックを取り消します。', '取り消す', true)) await App.run(() => L.unpickup(me, o), '取り消しました');
+      if (a === 'cancel') { const r = await App.prompt('注文の取消（管理者）', `${esc(o.e.name)} さんの ${md(o.date)} をキャンセルします。理由`, { required: true, danger: true, okLabel: 'キャンセルする' }); if (r) await App.run(() => L.cancelOrder(me, o, r), 'キャンセルしました'); }
+      if (a === 'edit') await editOrder(o, o.e.name);
+      if (a === 'log') App.modal('注文の履歴', (o.log || []).map(App.logLine).join('<hr style="border:0;border-top:1px solid var(--line)">') || '履歴なし');
+    };
+    const read = () => { for (const k of Object.keys(f)) { const i = $(`#f_${k}`, el); if (i) f[k] = i.type === 'checkbox' ? (i.checked ? '1' : '') : i.value; } };
+    const watch = () => { if (unsub) unsub(); unsub = Store.watchOrdersByDate(f.date, (o) => { orders = o; draw(); }); };
+    $$('input,select', el).forEach((i) => i.addEventListener(i.id === 'f_q' ? 'input' : 'change', () => { const d = f.date; read(); if (d !== f.date) watch(); else draw(); }));
+    const exp = async (fmt) => {
+      read(); const H = ['社員番号', '氏名', '部署', '届け先', '注文内容', '金額', '注文日時', '状態', '受け取り日時'];
+      const R = rows().map((o) => [o.emp, o.e.name, App.dept(o.e.dept_id), App.site(o.site_id), App.type(o.type_id).name, o.price, o.created_at, o.status === 'active' ? '注文済み' : 'キャンセル', o.pickup_at || '']);
+      const name = `注文者一覧_${f.date}`;
+      if (fmt === 'csv') App.download(new Blob([L.csv(H, R)], { type: 'text/csv' }), name + '.csv'); else App.download(await L.xlsx(name, H, R), name + '.xlsx');
+    };
+    $('#xc', el).onclick = () => App.run(() => exp('csv')); $('#xx', el).onclick = () => App.run(() => exp('xlsx'));
+    App.watch(() => unsub && unsub()); watch();
+  };
+
+  function editOrder(o, who) {
+    return App.modal(`注文の変更（${esc(who || '')} ${md(o.date)}）`, `
+      <div class="alert" style="margin-bottom:10px">管理者は締切後でも変更できます（履歴に残ります）。</div>
+      <div class="field"><label class="f">種類</label><select class="input" id="et">${App.M.types.map((t) => `<option value="${t.id}" ${t.id === o.type_id ? 'selected' : ''}>${esc(t.name)}（${yen(t.price)}）</option>`).join('')}</select></div>
+      <div class="field"><label class="f">届け先</label><select class="input" id="es">${siteOpts(o.site_id)}</select></div>
+      <div class="field"><label class="f">理由</label><input class="input" id="er" placeholder="例：本人から電話連絡"></div>
+      <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok">変更する</button></div>`, {
+      onOpen: (m, close) => {
+        $('[data-a=no]', m).onclick = () => close(false);
+        $('[data-a=ok]', m).onclick = async () => { await App.run(() => L.changeOrder(App.me, o, { type_id: $('#et', m).value, site_id: $('#es', m).value, reason: $('#er', m).value }), '変更しました'); close(true); };
+      },
+    });
+  }
+
+  // ================= 発注書（締切後の数をそのまま使う） =================
+  P['/admin/sheet'] = async (el, query) => {
+    let date = query.date || L.jst().date; let unsub = null;
+    const S = App.M.settings;
+    const calc = (orders) => activeSites().map((s) => {
+      const act = orders.filter((o) => o.status === 'active' && o.site_id === s.id);
+      const items = App.M.types.map((t) => { const l = act.filter((o) => o.type_id === t.id); return { name: t.name, id: t.id, qty: l.length, amount: l.reduce((x, o) => x + o.price, 0) }; });
+      return { site: s.name, items, qty: act.length, amount: act.reduce((x, o) => x + o.price, 0) };
+    });
+    const printHtml = (data) => `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>お弁当発注書 ${date}</title><style>
+      body{font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif;color:#111;margin:0}.bar{padding:12px;background:#f3f5f4;text-align:center}.bar button{font-size:16px;padding:8px 20px}
+      .page{width:180mm;max-width:100%;margin:10mm auto;page-break-after:always}h1{text-align:center;letter-spacing:.3em}.to{font-size:18px;border-bottom:1px solid #000;display:inline-block;padding-right:40px}
+      table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #333;padding:8px}.meta th{width:30%;background:#f0f0f0;text-align:left}.items th{background:#e8f0ec}.n{text-align:right}tfoot th,tfoot td{font-weight:bold}
+      @media print{.bar{display:none}.page{margin:0 auto}}</style></head><body><div class="bar"><button onclick="print()">印刷 / PDFとして保存</button></div>
+      ${data.map((d) => `<section class="page"><h1>お弁当発注書</h1><p class="to">${esc(S.vendor_name || '')} 御中</p>
+      <table class="meta"><tr><th>納品日</th><td>${esc(date)}</td></tr><tr><th>発注元</th><td>${esc(S.company_name || '')}</td></tr><tr><th>届け先</th><td>${esc(d.site)}</td></tr></table>
+      <table class="items"><thead><tr><th>種類</th><th>数量</th><th>金額</th></tr></thead><tbody>${d.items.map((i) => `<tr><td>${esc(i.name)}</td><td class="n">${i.qty}</td><td class="n">${i.amount.toLocaleString()}円</td></tr>`).join('')}</tbody>
+      <tfoot><tr><th>合計</th><td class="n">${d.qty}</td><td class="n">${d.amount.toLocaleString()}円</td></tr></tfoot></table></section>`).join('')}</body></html>`;
+    const draw = (orders) => {
+      const data = calc(orders); const passed = L.deadlinePassed(date, L.jst(), S.deadline_min);
+      el.innerHTML = `${head('発注書')}
+        <div class="card"><div class="row"><label class="f" style="margin:0">納品日</label><input type="date" class="input" id="dt" value="${date}" style="width:auto;min-height:42px">
+          ${passed ? '<span class="chip ok">締切済み：この数で発注</span>' : `<span class="chip warn">受付中（${esc(S.deadline)}まで変わります）</span>`}</div></div>
+        ${phoneCard(orders, date)}
+        <div class="grid md-g2" style="margin-top:14px">${data.map((d) => `<div class="card" style="margin:0"><h2>届け先：${esc(d.site)}</h2>
+          <table class="t"><thead><tr><th>種類</th><th class="n">数量</th><th class="n">金額</th></tr></thead><tbody>${d.items.map((i) => `<tr><td><span class="tdot" style="background:${App.typeColor(i.id).c}"></span>${esc(i.name)}</td><td class="n">${i.qty}</td><td class="n">${yen(i.amount)}</td></tr>`).join('')}</tbody>
+          <tfoot><tr><th>合計</th><th class="n">${d.qty}</th><th class="n">${yen(d.amount)}</th></tr></tfoot></table></div>`).join('')}</div>
+        <div class="card"><div class="row"><button class="btn pri" id="pr">印刷・PDF</button><button class="btn" id="xx">Excel出力</button><button class="btn" id="xc">CSV出力</button></div>
+          <p class="small muted">業者への送付は、印刷画面の「PDFとして保存」かExcelをメールやFAXで送ってください。</p></div>`;
+      $('#dt', el).onchange = (e) => { date = e.target.value; watch(); };
+      bindCopy(el);
+      $('#pr', el).onclick = () => App.printHtml(printHtml(data));
+      const H = ['納品日', '届け先', '種類', '数量', '金額'];
+      const R = data.flatMap((d) => [...d.items.map((i) => [date, d.site, i.name, i.qty, i.amount]), [date, d.site, '合計', d.qty, d.amount]]);
+      $('#xx', el).onclick = () => App.run(async () => App.download(await L.xlsx(`発注書_${date}`, H, R), `発注書_${date}.xlsx`));
+      $('#xc', el).onclick = () => App.download(new Blob([L.csv(H, R)], { type: 'text/csv' }), `発注書_${date}.csv`);
+    };
+    const watch = () => { if (unsub) unsub(); unsub = Store.watchOrdersByDate(date, draw); };
+    App.watch(() => unsub && unsub()); watch();
+  };
+
+  // ================= 月別集計（給与控除） =================
+  P['/admin/monthly'] = async (el) => {
+    const cd = () => App.M.settings.close_day ?? 15;
+    let ym = L.periodOf(L.addDays(L.jst().date, -10), cd()); let group = 'employee'; // 締め日から10日間は締めたばかりの月を表示
+    const render = async () => {
+      const { start, end } = L.closePeriod(ym, cd()); const today = L.jst().date;
+      const [orders, em] = await Promise.all([Store.ordersRange(start, end), empMap()]);
+      const types = App.M.types;
+      const keyOf = { employee: (o) => o.emp, department: (o) => (em.get(o.emp) || {}).dept_id || '', site: (o) => o.site_id }[group];
+      const map = new Map();
+      for (const o of orders) { const k = keyOf(o); if (!map.has(k)) map.set(k, []); map.get(k).push(o); }
+      const rows = [...map.entries()].map(([k, list]) => {
+        const act = list.filter((o) => o.status === 'active'); const e = em.get(k) || {};
+        const label = group === 'employee' ? [k, e.name || k, App.dept(e.dept_id)] : group === 'department' ? [App.dept(k) || '（未設定）'] : [App.site(k)];
+        return { label, by: types.map((t) => act.filter((o) => o.type_id === t.id).length), total: act.length, amount: act.reduce((s, o) => s + o.price, 0), cancelled: list.length - act.length, unpicked: act.filter((o) => !o.pickup_at && o.date < today).length };
+      }).sort((a, b) => String(a.label[0]).localeCompare(String(b.label[0])));
+      const lead = { employee: ['社員番号', '氏名', '部署'], department: ['部署'], site: ['届け先'] }[group];
+      const H = [...lead, ...types.map((t) => `${t.name}回数`), '合計回数', '利用金額（控除額）', 'キャンセル件数', '未受け取り件数'];
+      const R = rows.map((r) => [...r.label, ...r.by, r.total, r.amount, r.cancelled, r.unpicked]);
+      el.innerHTML = `${head('月別集計（給与控除）')}
+        <div class="card"><div class="row between"><div class="row"><button class="btn sm" id="pv">‹</button><b style="font-size:1.05rem">${esc(L.periodLabel(ym, cd()))}</b><button class="btn sm" id="nx">›</button></div>
+          <div class="row"><button class="btn sm" id="xc">CSV出力</button><button class="btn sm pri" id="xx">Excel出力</button></div></div>
+          <div class="pill-tabs" style="margin-top:10px">${[['employee', '従業員別'], ['department', '部署別'], ['site', '届け先別']].map(([k, l]) => `<button data-g="${k}" class="${k === group ? 'on' : ''}">${l}</button>`).join('')}</div>
+          <div class="tablewrap"><table class="t"><thead><tr>${H.map((h, i) => `<th class="${i >= lead.length ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
+          ${R.map((r) => `<tr>${r.map((v, i) => `<td class="${i >= lead.length ? 'n' : ''}">${i === lead.length + types.length + 1 ? yen(v) : esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${H.length}" class="muted center">データがありません</td></tr>`}</tbody></table></div>
+          <p class="small muted">${end >= today ? `<b>集計中</b>（締め日 ${md(end)} まで変わります）。` : '<b>締め済み</b>の期間です。'}締め日は「設定」で変更できます。受け取らなかった分も利用金額に含みます（請求しない場合は日別一覧で取消してください）。</p></div>`;
+      $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
+      $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
+      $$('[data-g]', el).forEach((b) => b.onclick = () => { group = b.dataset.g; render(); });
+      const name = `月別集計_${{ employee: '従業員別', department: '部署別', site: '届け先別' }[group]}_${ym}分_${start}_${end}`;
+      $('#xc', el).onclick = () => App.download(new Blob([L.csv(H, R)], { type: 'text/csv' }), name + '.csv');
+      $('#xx', el).onclick = () => App.run(async () => App.download(await L.xlsx(name, H, R), name + '.xlsx'));
+    };
+    await render();
+  };
+
+  // ================= 従業員 =================
+  P['/admin/employees'] = async (el) => {
+    let showOff = false; let q = '';
+    const render = async () => {
+      const all = (await Store.employees()).sort((a, b) => (b.active - a.active) || String(a.id).localeCompare(String(b.id)));
+      const rows = all.filter((e) => (showOff || e.active) && (!q || `${e.id}${e.name}`.replace(/\s/g, '').includes(q.replace(/\s/g, ''))));
+      el.innerHTML = `${head('従業員', '<button class="btn pri sm" id="add">＋ 新規登録</button>')}
+        <div class="card"><div class="row"><input class="input grow" id="q" placeholder="氏名・社員番号で検索" value="${esc(q)}" style="min-width:200px"><label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> 無効（退職者）も表示</label></div>
+        <div class="tablewrap" style="margin-top:10px"><table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
+        ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
+          <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}</td><td>${e.active ? (e.must_change ? '<span class="chip none">初回未変更</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>
+          <td class="nowrap"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">PWリセット</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button>`}</td></tr>`).join('')}</tbody></table></div>
+        <p class="small muted">無効化するとログインできなくなります（過去の注文は残ります）。</p></div>`;
+      $('#q', el).onchange = (e) => { q = e.target.value; render(); };
+      $('#off', el).onchange = (e) => { showOff = e.target.checked; render(); };
+      $('#add', el).onclick = () => form(null);
+      $$('[data-ed]', el).forEach((b) => b.onclick = () => form(all.find((e) => e.id === b.dataset.ed)));
+      $$('[data-pw]', el).forEach((b) => b.onclick = async () => {
+        const e = all.find((x) => x.id === b.dataset.pw);
+        if (!await App.confirm('パスワードリセット', `${esc(e.name)} さんに仮パスワードを発行します。`, '発行する', true)) return;
+        const pw = App.tempPassword(); await App.run(() => Store.resetPassword(e, pw)); await App.showPassword('仮パスワード', e.name, pw); render();
+      });
+      $$('[data-off]', el).forEach((b) => b.onclick = async () => { if (await App.confirm('無効化', 'この従業員を無効化します（ログイン不可・注文履歴は残ります）。', '無効化する', true)) { await App.run(() => Store.updateEmployee(b.dataset.off, { active: false }), '無効化しました'); render(); } });
+      $$('[data-on]', el).forEach((b) => b.onclick = async () => { await App.run(() => Store.updateEmployee(b.dataset.on, { active: true }), '有効化しました'); render(); });
+    };
+    const form = (e) => App.modal(e ? '従業員の編集' : '従業員の新規登録', `
+      <div class="grid md-g2"><div class="field"><label class="f">社員番号 *（ログインに使用）</label><input class="input" id="no" value="${esc(e ? e.id : '')}" ${e ? 'disabled' : ''}></div>
+      <div class="field"><label class="f">氏名 *</label><input class="input" id="nm" value="${esc(e ? e.name : '')}"></div>
+      <div class="field"><label class="f">部署</label><select class="input" id="dp"><option value="">（未設定）</option>${App.M.depts.filter((d) => d.active || (e && d.id === e.dept_id)).map((d) => `<option value="${d.id}" ${e && e.dept_id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
+      <div class="field"><label class="f">いつもの届け先 *</label><select class="input" id="st">${siteOpts(e ? e.site_id : activeSites()[0].id)}</select></div>
+      <div class="field"><label class="f">権限</label><select class="input" id="rl"><option value="user">一般</option><option value="admin" ${e && e.role === 'admin' ? 'selected' : ''}>管理者</option></select></div></div>
+      <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok">${e ? '保存' : '登録して仮パスワードを発行'}</button></div>`, {
+      wide: true,
+      onOpen: (m, close) => {
+        $('[data-a=no]', m).onclick = () => close();
+        $('[data-a=ok]', m).onclick = async () => {
+          const data = { name: $('#nm', m).value.trim().replace(/　/g, ' '), dept_id: $('#dp', m).value || null, site_id: $('#st', m).value, role: $('#rl', m).value };
+          if (!data.name) return App.toast('氏名を入力してください', true);
+          if (e) { if (e.id === App.me.emp && data.role !== 'admin') return App.toast('自分の管理者権限は外せません', true); await App.run(() => Store.updateEmployee(e.id, data), '保存しました'); close(); }
+          else {
+            const no = $('#no', m).value.trim(); if (!/^[A-Za-z0-9_-]+$/.test(no)) return App.toast('社員番号は英数字で入力してください', true);
+            const pw = App.tempPassword(); await App.run(() => Store.createEmployee({ ...data, emp_no: no }, pw)); close(); await App.showPassword('登録しました', data.name, pw);
+          }
+          render();
+        };
+      },
+    });
+    await render();
+  };
+
+  // ================= 会社カレンダー（全届け先共通） =================
+  P['/admin/calendar'] = async (el) => {
+    let ym = L.jst().ym;
+    const TYPES = Object.entries(L.DAY_LABEL);
+    const SHORT_DAY = { work: '出勤', holiday: '休日', public_holiday: '祝日', company_holiday: '会社休', temp_closed: '臨時休' };
+    const render = async () => {
+      const { start, end } = L.monthRange(ym); const cal = await Store.calendar(start, end);
+      const days = []; for (let d = start; d <= end; d = L.addDays(d, 1)) days.push(L.dayInfo(d, cal));
+      const first = new Date(start + 'T00:00:00').getDay();
+      el.innerHTML = `${head('会社カレンダー', '<button class="btn sm pri" id="imp">Excel・CSVから読み込み</button><button class="btn sm" id="tmp">臨時休業を設定</button>')}
+        <div class="card"><p class="small muted" style="margin-top:0">本社・新庄工場で共通です。何も登録していない日は「平日＝出勤・土日＝休み」になります。</p>
+          <div class="cal-head"><button class="btn sm" id="pv">‹ 前月</button><div class="ym">${App.ymLabel(ym)}</div><button class="btn sm" id="nx">翌月 ›</button></div>
+          <div class="cal">${'日月火水木金土'.split('').map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${'<div class="day blank"></div>'.repeat(first)}
+          ${days.map((x) => `<div class="day ${x.orderable ? '' : 'hol'}" data-date="${x.date}" style="${x.registered ? 'border-width:2px' : ''}"><span class="dn">${Number(x.date.slice(8))}</span><span class="st">${x.orderable ? (x.day_type === 'work' ? '出勤' : `${esc(SHORT_DAY[x.day_type])}<br>注文可`) : esc(SHORT_DAY[x.day_type])}</span>${x.note ? `<span class="st muted" style="font-weight:400">${esc(x.note.slice(0, 6))}</span>` : ''}</div>`).join('')}</div>
+          <p class="small muted" style="margin-top:8px">日付をタップして祝日・会社指定休日・土曜出勤などを設定します。太枠＝個別に設定した日。</p></div>`;
+      $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
+      $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
+      $$('.day[data-date]', el).forEach((n) => n.onclick = () => edit(days.find((x) => x.date === n.dataset.date)));
+      $('#tmp', el).onclick = () => edit({ date: L.jst().date, day_type: 'temp_closed', orderable: false, note: '' }, true);
+      $('#imp', el).onclick = importFlow;
+    };
+    const TPL_H = ['日付', '区分', '注文可否', '備考'];
+    const TPL_R = [['2027/1/1', '祝日', '', '元日'], ['2027/1/4', '会社指定休日', '', '年始休暇'], ['2027/1/9', '出勤', '○', '土曜出勤'], ['2027/1/11', '祝日', '', '成人の日']];
+    const importFlow = () => App.modal('会社カレンダーの読み込み', `
+      <p class="small" style="margin-top:0"><b>会社の年間カレンダー（月ごとの表で休日に色が付いているExcel）をそのまま読み込めます。</b><br>または、1行目に「<b>日付・区分・注文可否・備考</b>」の見出しがある Excel(.xlsx)・CSV。<br>
+      休みや土曜出勤など<b>特別な日だけ</b>書けばOK（書いていない日は平日＝出勤・土日＝休み）。区分は「出勤／休日／祝日／会社指定休日／臨時休業」。注文可否は空欄でOK（出勤＝注文可、それ以外＝不可）。</p>
+      <div class="row"><button class="btn sm" id="tx">テンプレート(Excel)</button><button class="btn sm" id="tc">テンプレート(CSV)</button></div>
+      <div class="field" style="margin-top:12px"><input type="file" class="input" id="f" accept=".xlsx,.csv"></div><div id="pv"></div>`, {
+      wide: true,
+      onOpen: (m, close) => {
+        $('#tx', m).onclick = () => App.run(async () => App.download(await L.xlsx('会社カレンダー', TPL_H, TPL_R), '会社カレンダー_テンプレート.xlsx'));
+        $('#tc', m).onclick = () => App.download(new Blob([L.csv(TPL_H, TPL_R)], { type: 'text/csv' }), '会社カレンダー_テンプレート.csv');
+        $('#f', m).onchange = async (ev) => {
+          let rows; let info = '';
+          try {
+            const r = await L.readCalendarFile(ev.target.files[0]); rows = r.rows;
+            if (r.kind === 'grid') info = `<div class="alert info small" style="margin-bottom:8px">月ごとのカレンダー表（シート「${esc(r.sheet)}」）を読み取りました。${r.range ? `期間 ${md(r.range[0])}〜${md(r.range[1])}、` : ''}文字の色から<b>平日の休み${rows.filter((x) => x.day_type !== 'work').length}日</b>と<b>土日の出勤${rows.filter((x) => x.day_type === 'work').length}日</b>を見つけました（それ以外は平日＝出勤・土日＝休み）。</div>`;
+            if (!rows.length) throw L.err('読み取れる日付がありませんでした');
+          } catch (e) { $('#pv', m).innerHTML = `<div class="alert err">${esc(e.message)}</div>`; return; }
+          const draw = () => {
+            const bad = rows.filter((r) => r.use && (!r.date || !r.day_type)).length;
+            const n = rows.filter((r) => r.use).length;
+            $('#pv', m).innerHTML = `${info}<h3>内容の確認・修正（${rows.length}件）</h3><div class="tablewrap" style="max-height:45vh"><table class="t"><thead><tr><th>反映</th><th>日付</th><th>区分</th><th>注文</th><th>備考</th></tr></thead><tbody>
+              ${rows.map((r, i) => `<tr style="${r.use && r.errors.length ? 'background:var(--cancel-l)' : ''}"><td><input type="checkbox" data-i="${i}" data-k="use" ${r.use ? 'checked' : ''}></td>
+                <td><input type="date" class="input" style="min-height:36px;padding:4px" data-i="${i}" data-k="date" value="${r.date || ''}">${r.errors.length ? `<div class="small" style="color:var(--cancel)">${r.errors.map(esc).join('<br>')}</div>` : ''}</td>
+                <td><select class="input" style="min-height:36px;padding:4px;min-width:130px" data-i="${i}" data-k="day_type"><option value="">--</option>${TYPES.map(([k, l]) => `<option value="${k}" ${r.day_type === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+                <td><select class="input" style="min-height:36px;padding:4px;min-width:100px" data-i="${i}" data-k="orderable"><option value="" ${r.orderable === null ? 'selected' : ''}>区分どおり</option><option value="1" ${r.orderable === true ? 'selected' : ''}>可</option><option value="0" ${r.orderable === false ? 'selected' : ''}>不可</option></select></td>
+                <td><input class="input" style="min-height:36px;padding:4px;min-width:120px" data-i="${i}" data-k="note" value="${esc(r.note)}"></td></tr>`).join('')}</tbody></table></div>
+              ${bad ? `<div class="alert err" style="margin-top:8px">赤い行が${bad}件あります。直すか「反映」のチェックを外してください。</div>` : ''}
+              <button class="btn pri block" id="commit" style="margin-top:10px" ${bad || !n ? 'disabled' : ''}>${n}件をカレンダーに反映する</button>`;
+            $$('[data-i]', m).forEach((inp) => inp.onchange = () => {
+              const r = rows[Number(inp.dataset.i)]; const k = inp.dataset.k;
+              if (k === 'use') r.use = inp.checked;
+              else if (k === 'orderable') r.orderable = inp.value === '' ? null : inp.value === '1';
+              else r[k] = inp.value || null;
+              r.errors = []; if (!r.date) r.errors.push('日付を入れてください'); if (!r.day_type) r.errors.push('区分を選んでください');
+              draw();
+            });
+            const c = $('#commit', m); if (c) c.onclick = async () => {
+              const list = rows.filter((r) => r.use).map((r) => ({ date: r.date, day_type: r.day_type, orderable: r.orderable === null ? r.day_type === 'work' : r.orderable, note: r.note }));
+              await App.run(() => Store.setCalendarDays(list), `${list.length}件を反映しました`);
+              close(); ym = list[0].date.slice(0, 7); render();
+            };
+          };
+          draw();
+        };
+      },
+    });
+    const edit = (x, temp) => App.modal(temp ? '臨時休業の設定' : `${md(x.date)} の設定`, `
+      ${temp ? `<div class="field"><label class="f">日付</label><input type="date" class="input" id="dd" value="${x.date}"></div>` : ''}
+      <div class="field"><label class="f">区分</label><select class="input" id="dt">${TYPES.map(([k, l]) => `<option value="${k}" ${k === x.day_type ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <label class="check"><input type="checkbox" id="do" ${x.orderable ? 'checked' : ''}> 注文を受け付ける</label>
+      <div class="field"><label class="f">備考（例：年末年始休暇、土曜出勤）</label><input class="input" id="dn" value="${esc(x.note || '')}"></div>
+      <p class="small muted">既に注文がある日を休みにしても、注文は自動ではキャンセルされません。</p>
+      <div class="mf">${x.registered ? '<button class="btn" id="reset">既定に戻す</button>' : ''}<button class="btn pri" id="ok">保存</button></div>`, {
+      onOpen: (m, close) => {
+        $('#dt', m).onchange = (e) => { $('#do', m).checked = e.target.value === 'work'; };
+        $('#ok', m).onclick = async () => { await App.run(() => Store.setCalendarDay(temp ? $('#dd', m).value : x.date, { day_type: $('#dt', m).value, orderable: $('#do', m).checked, note: $('#dn', m).value }), '保存しました'); close(); render(); };
+        const rs = $('#reset', m); if (rs) rs.onclick = async () => { await App.run(() => Store.setCalendarDay(x.date, null), '既定に戻しました'); close(); render(); };
+      },
+    });
+    await render();
+  };
+
+  // ================= メニュー表登録 =================
+  // 画像は自動で縮小（無料プランの保存容量を節約）
+  async function shrinkImage(file) {
+    if (!/^image\//.test(file.type) || file.size < 600000) return file;
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    const scale = Math.min(1, 1800 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return new Promise((res) => c.toBlob((b) => res(b), 'image/jpeg', 0.85));
+  }
+  P['/admin/menus'] = async (el) => {
+    const render = async () => {
+      const list = (await Store.menus()).sort((a, b) => (a.date_from < b.date_from ? 1 : -1));
+      const today = L.jst().date; const mon = L.addDays(today, -((new Date(today + 'T00:00:00').getDay() + 6) % 7));
+      el.innerHTML = `${head('メニュー表登録')}
+        <form class="card" id="up"><div class="grid md-g3">
+          <div><label class="f">開始日</label><input type="date" class="input" name="from" value="${mon}" required></div>
+          <div><label class="f">終了日</label><input type="date" class="input" name="to" value="${L.addDays(mon, 4)}" required></div>
+          <div><label class="f">タイトル（任意）</label><input class="input" name="title" placeholder="例：12月第3週"></div>
+          <div style="grid-column:1/-1"><label class="f">メニュー表（紙のメニューは写真でOK・画像 または PDF）</label>
+            <div class="row"><label class="btn pri" style="cursor:pointer">📷 写真を撮る<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
+            <label class="btn" style="cursor:pointer">🖼️ 写真・ファイルを選ぶ<input type="file" id="pick" accept="image/*,.pdf" multiple hidden></label></div>
+            <div id="sel" class="row" style="margin-top:8px"></div></div></div>
+          <div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="wk">今週</button><button type="button" class="btn sm" id="nwk">来週</button><span class="grow"></span><button class="btn pri">アップロード</button></div></form>
+        <div class="card"><h2>登録済み</h2><div class="tablewrap"><table class="t"><thead><tr><th>期間</th><th>タイトル</th><th>登録</th><th></th></tr></thead><tbody>
+          ${list.map((m) => `<tr><td class="nowrap">${md(m.date_from)}${m.date_to !== m.date_from ? `〜${md(m.date_to)}` : ''}</td><td>${esc(m.title || m.name)}</td><td class="small">${esc(m.by || '')}<br>${esc(m.created_at || '')}</td>
+            <td class="nowrap"><button class="btn sm" data-v="${m.date_from}">表示</button><button class="btn sm danger" data-d="${esc(m.id)}">削除</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted center">未登録</td></tr>'}</tbody></table></div></div>`;
+      const f = $('#up', el); let files = [];
+      const drawSel = () => {
+        $('#sel', el).innerHTML = files.length ? files.map((x, i) => `<div style="position:relative;width:84px;text-align:center" class="small">${/^image\//.test(x.type) ? `<img src="${URL.createObjectURL(x)}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">` : '<div style="width:84px;height:84px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:1.6rem">📄</div>'}<button type="button" class="btn sm danger" data-rm="${i}" style="position:absolute;top:2px;right:2px;min-height:26px;padding:0 6px">✕</button></div>`).join('') + `<span class="small muted">${files.length}枚選択中（続けて撮影・追加できます）</span>` : '<span class="small muted">まだ選んでいません</span>';
+        $$('[data-rm]', el).forEach((b) => b.onclick = () => { files.splice(Number(b.dataset.rm), 1); drawSel(); });
+      };
+      drawSel();
+      const addFiles = (e) => { files.push(...e.target.files); e.target.value = ''; drawSel(); };
+      $('#cam', el).onchange = addFiles; $('#pick', el).onchange = addFiles;
+      $('#wk', el).onclick = () => { f.from.value = mon; f.to.value = L.addDays(mon, 4); };
+      $('#nwk', el).onclick = () => { f.from.value = L.addDays(mon, 7); f.to.value = L.addDays(mon, 11); };
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        if (!files.length) return App.toast('写真かファイルを選んでください', true);
+        if (f.to.value < f.from.value) return App.toast('期間が正しくありません', true);
+        const btn = $('button.pri[type=submit], #up > .row button.pri', el); if (btn) btn.disabled = true;
+        try {
+          for (const [i, file] of files.entries()) {
+            const blob = await shrinkImage(file);
+            if (blob.size > 5 * 1024 * 1024) throw L.err(`${file.name} が大きすぎます（5MBまで）`);
+            const title = f.title.value ? (files.length > 1 ? `${f.title.value}（${i + 1}/${files.length}）` : f.title.value) : '';
+            await Store.uploadMenu({ date_from: f.from.value, date_to: f.to.value, title, name: file.name || `menu_${i + 1}.jpg` }, blob);
+          }
+          App.toast(`${files.length}枚を登録しました`); render();
+        } catch (err) { App.toast(err.message, true); if (btn) btn.disabled = false; }
+      };
+      $$('[data-v]', el).forEach((b) => b.onclick = () => App.showMenuModal(b.dataset.v));
+      $$('[data-d]', el).forEach((b) => b.onclick = async () => { if (await App.confirm('削除', 'このメニュー表を削除します。', '削除する', true)) { await App.run(() => Store.deleteMenu(list.find((m) => m.id === b.dataset.d)), '削除しました'); render(); } });
+    };
+    await render();
+  };
+
+  // ================= 設定（締切・業者・価格・届け先・部署） =================
+  P['/admin/settings'] = async (el) => {
+    const render = async () => {
+      App.M = await Store.master(true); const M = App.M; const S = M.settings;
+      const mlist = (col, label, rows) => `<div class="card"><div class="row between"><h2 style="margin:0">${label}</h2><button class="btn sm pri" data-add="${col}">＋ 追加</button></div>
+        <div class="list">${rows.map((x) => `<div class="it"><span class="grow" style="${x.active ? '' : 'opacity:.5'}">${esc(x.name)}${x.active ? '' : '（無効）'}</span><button class="btn sm" data-rn="${col}:${x.id}">名前変更</button><button class="btn sm" data-tg="${col}:${x.id}:${x.active ? 0 : 1}">${x.active ? '無効化' : '有効化'}</button></div>`).join('')}</div></div>`;
+      el.innerHTML = `${head('設定')}
+        <form class="card" id="sf"><h2>締切・発注書</h2><div class="grid md-g3">
+          <div><label class="f">当日分の注文・変更・キャンセル締切</label><input type="time" class="input" name="deadline" value="${esc(S.deadline)}" required></div>
+          <div><label class="f">自社名（発注書）</label><input class="input" name="company_name" value="${esc(S.company_name || '')}"></div>
+          <div><label class="f">お弁当業者名（発注書）</label><input class="input" name="vendor_name" value="${esc(S.vendor_name || '')}"></div>
+          <div><label class="f">締め日（月別集計・マイページの金額）</label><select class="input" name="close_day">${[5, 10, 15, 20, 25].map((d) => `<option value="${d}" ${Number(S.close_day ?? 15) === d ? 'selected' : ''}>毎月${d}日締め</option>`).join('')}<option value="0" ${Number(S.close_day ?? 15) === 0 ? 'selected' : ''}>月末締め</option></select></div></div>
+          <button class="btn pri" style="margin-top:10px">保存</button></form>
+        <div class="card"><h2>お弁当の価格</h2><p class="small muted" style="margin-top:0">変更後の新しい注文から適用されます（注文済みの金額は変わりません）。</p>
+          ${M.types.map((t) => `<div class="it row" style="padding:6px 0"><span class="tdot" style="background:${App.typeColor(t.id).c}"></span><span style="width:120px">${esc(t.name)}</span><input type="number" class="input" data-price="${t.id}" value="${t.price}" style="max-width:140px" inputmode="numeric"> 円</div>`).join('')}
+          <button class="btn pri" id="savePrice" style="margin-top:10px">価格を保存</button></div>
+        ${mlist('sites', '届け先', M.sites)}${mlist('depts', '部署', M.depts)}`;
+      $('#sf', el).onsubmit = async (e) => {
+        e.preventDefault(); const f = e.target;
+        await App.run(() => Store.saveSettings({ deadline: f.deadline.value, deadline_min: L.toMin(f.deadline.value), company_name: f.company_name.value, vendor_name: f.vendor_name.value, close_day: Number(f.close_day.value) }), '保存しました'); render();
+      };
+      $('#savePrice', el).onclick = async () => {
+        for (const i of $$('[data-price]', el)) { const v = Number(i.value); if (!Number.isInteger(v) || v < 0) return App.toast('価格は0以上の整数で入力してください', true); }
+        if (!await App.confirm('価格の変更', 'これから受ける注文の価格を変更します。', '変更する')) return;
+        await App.run(async () => { for (const i of $$('[data-price]', el)) { const t = M.types.find((x) => x.id === i.dataset.price); if (t.price !== Number(i.value)) await Store.setPrice(t.id, Number(i.value)); } }, '価格を保存しました'); render();
+      };
+      $$('[data-add]', el).forEach((b) => b.onclick = async () => {
+        const col = b.dataset.add; const n = await App.prompt(col === 'sites' ? '届け先の追加' : '部署の追加', '名前', { required: true }); if (!n) return;
+        const rows = M[col]; const id = String(Math.max(0, ...rows.map((r) => Number(r.id) || 0)) + 1);
+        await App.run(() => Store.saveMaster(col, id, { name: n, sort: rows.length + 1, active: true }), '追加しました'); render();
+      });
+      $$('[data-rn]', el).forEach((b) => b.onclick = async () => { const [col, id] = b.dataset.rn.split(':'); const n = await App.prompt('名前の変更', '新しい名前', { required: true }); if (n) { await App.run(() => Store.saveMaster(col, id, { name: n }), '変更しました'); render(); } });
+      $$('[data-tg]', el).forEach((b) => b.onclick = async () => { const [col, id, v] = b.dataset.tg.split(':'); await App.run(() => Store.saveMaster(col, id, { active: v === '1' }), '変更しました'); render(); });
+    };
+    await render();
+  };
+})();

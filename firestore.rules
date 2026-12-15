@@ -1,0 +1,92 @@
+rules_version = '2';
+// お弁当発注・管理（軽量版）のセキュリティルール
+// Firebaseコンソール →「Firestore Database」→「ルール」に全文を貼り付けて「公開」してください。
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // ---------- ログイン中の人 ----------
+    function signedIn() { return request.auth != null; }
+    function linkPath() { return /databases/$(db)/documents/auth/$(request.auth.uid); }
+    function myEmp() { return get(linkPath()).data.emp; }
+    function meData() { return get(/databases/$(db)/documents/employees/$(myEmp())).data; }
+    function active() { return signedIn() && exists(linkPath()) && meData().active == true; }
+    function isAdmin() { return active() && meData().role == 'admin'; }
+
+    // ---------- 初回セットアップ（管理者がまだいない時だけ） ----------
+    function setupPath() { return /databases/$(db)/documents/config/setup; }
+    function inSetup() { return signedIn() && !exists(setupPath()) && existsAfter(setupPath()); }
+
+    // ---------- 日本時間・締切・会社カレンダー ----------
+    function jst() { return request.time + duration.value(9, 'h'); }
+    function pad(n) { return n < 10 ? '0' + string(n) : string(n); }
+    function today() { return string(jst().year()) + '-' + pad(jst().month()) + '-' + pad(jst().day()); }
+    function nowMin() { return jst().hours() * 60 + jst().minutes(); }
+    function deadlineMin() { return get(/databases/$(db)/documents/config/settings).data.deadline_min; }
+    function beforeDeadline(d) { return d > today() || (d == today() && nowMin() < deadlineMin()); }
+    function weekend(d) {
+      let p = d.split('-');
+      let days = int(timestamp.date(int(p[0]), int(p[1]), int(p[2])).toMillis() / 86400000);
+      let w = (days + 4) % 7; // 0=日 … 6=土（1970-01-01は木曜）
+      return w == 0 || w == 6;
+    }
+    function orderable(d) {
+      let c = /databases/$(db)/documents/calendar/$(d);
+      return exists(c) ? get(c).data.orderable == true : !weekend(d);
+    }
+    function priceOk(o) { return o.price == get(/databases/$(db)/documents/config/prices).data[o.type_id]; }
+
+    // ---------- 公開してよい最小限 ----------
+    match /config/setup { allow get: if true; allow create: if signedIn() && !exists(setupPath()); }
+    match /login/{empNo} {                      // 社員番号 → ログイン用の内部アドレス
+      allow get: if true;
+      allow write: if isAdmin() || inSetup();
+    }
+
+    // ---------- マスタ・設定・カレンダー・メニュー ----------
+    match /config/{doc} { allow read: if active(); allow write: if isAdmin() || inSetup(); }
+    match /sites/{id} { allow read: if active(); allow write: if isAdmin() || inSetup(); }
+    match /depts/{id} { allow read: if active(); allow write: if isAdmin() || inSetup(); }
+    match /types/{id} { allow read: if active(); allow write: if isAdmin() || inSetup(); }
+    match /calendar/{date} { allow read: if active(); allow write: if isAdmin(); }
+    match /menus/{id} { allow read: if active(); allow write: if isAdmin(); }
+    match /menu_chunks/{id} { allow read: if active(); allow write: if isAdmin(); }
+
+    // ---------- 従業員 ----------
+    match /auth/{uid} {
+      allow get: if signedIn() && (uid == request.auth.uid || isAdmin());
+      allow write: if isAdmin() || (inSetup() && uid == request.auth.uid);
+    }
+    match /employees/{emp} {
+      allow read: if isAdmin() || (active() && emp == myEmp());
+      allow write: if isAdmin() || (inSetup() && request.resource.data.role == 'admin');
+      // 本人はパスワード変更済みの印だけ更新できる
+      allow update: if active() && emp == myEmp() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['must_change', 'updated_at']);
+    }
+
+    // ---------- 注文（1人1日1件。文書ID = 社員番号_日付） ----------
+    match /orders/{id} {
+      allow read: if isAdmin() || (active() && resource.data.emp == myEmp());
+      allow create: if isAdmin() || (active()
+        && request.resource.data.emp == myEmp()
+        && id == myEmp() + '_' + request.resource.data.date
+        && request.resource.data.status == 'active'
+        && request.resource.data.pickup_at == null
+        && beforeDeadline(request.resource.data.date)
+        && orderable(request.resource.data.date)
+        && priceOk(request.resource.data));
+      allow update: if isAdmin() || (active()
+        && resource.data.emp == myEmp() && request.resource.data.emp == myEmp()
+        && request.resource.data.date == resource.data.date
+        && (
+          // 締切前の変更・キャンセル・再注文
+          (beforeDeadline(resource.data.date) && resource.data.pickup_at == null && request.resource.data.pickup_at == null
+            && (request.resource.data.status == 'cancelled' || (orderable(resource.data.date) && priceOk(request.resource.data))))
+          ||
+          // 当日の受け取りチェック（未チェックの注文だけ）
+          (resource.data.date == today() && resource.data.status == 'active' && resource.data.pickup_at == null && request.resource.data.pickup_at != null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pickup_at', 'pickup_by', 'updated_at', 'log']))
+        ));
+      allow delete: if false;
+    }
+  }
+}

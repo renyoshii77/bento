@@ -1,0 +1,191 @@
+/* お弁当発注・管理（軽量版） 共通処理 */
+'use strict';
+const App = {
+  me: null, M: null, pages: {}, cleanups: [], _h: '/home',
+
+  // ---------- helpers ----------
+  esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
+  yen(n) { return (Number(n) || 0).toLocaleString('ja-JP') + '円'; },
+  wd(date) { return '日月火水木金土'[new Date(date + 'T00:00:00').getDay()]; },
+  md(date) { const [, m, d] = date.split('-'); return `${Number(m)}/${Number(d)}（${App.wd(date)}）`; },
+  ymLabel(ym) { const [y, m] = ym.split('-'); return `${y}年${Number(m)}月`; },
+  addMonth(ym, n) { let [y, m] = ym.split('-').map(Number); m += n; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return `${y}-${String(m).padStart(2, '0')}`; },
+  $(sel, root = document) { return root.querySelector(sel); },
+  $$(sel, root = document) { return [...root.querySelectorAll(sel)]; },
+  toast(msg, err) {
+    const d = document.createElement('div'); d.textContent = msg; if (err) d.className = 'err';
+    App.$('#toast').appendChild(d); setTimeout(() => d.remove(), err ? 5000 : 2600);
+  },
+  async run(fn, okMsg) {
+    try { const r = await fn(); if (okMsg) App.toast(okMsg); return r; }
+    catch (e) { App.toast(e.message, true); throw e; }
+  },
+  tempPassword() { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; const a = new Uint32Array(8); crypto.getRandomValues(a); return [...a].map((x) => c[x % c.length]).join(''); },
+  site(id) { return (App.M.sites.find((s) => s.id === String(id)) || {}).name || ''; },
+  type(id) { return App.M.types.find((t) => t.id === String(id)) || { name: '' }; },
+  dept(id) { return (App.M.depts.find((s) => s.id === String(id)) || {}).name || ''; },
+
+  // ---------- 種類ごとの色（ご飯付き=緑、おかずのみ=オレンジ、大盛り=紫） ----------
+  TYPE_COLORS: [
+    { c: '#1f8a5e', l: '#e1f4ea', d: '#145c3f' }, { c: '#e07a10', l: '#fdeedb', d: '#8a4600' }, { c: '#7c4ddb', l: '#efe8fc', d: '#4b2a94' },
+    { c: '#0b7fa8', l: '#e0f2f9', d: '#06506a' }, { c: '#c2417a', l: '#fbe6ef', d: '#7d2149' }, { c: '#6b7d1d', l: '#eff3dc', d: '#46520f' },
+  ],
+  typeColor(id) {
+    const types = (App.M && App.M.types) || [];
+    const t = types.find((x) => x.id === String(id));
+    const fixed = { rice: 0, okazu: 1, oomori: 2 };
+    const i = t && fixed[t.code] !== undefined ? fixed[t.code] : Math.max(0, types.findIndex((x) => x.id === String(id)));
+    return App.TYPE_COLORS[i % App.TYPE_COLORS.length];
+  },
+  tcStyle(id) { const c = App.typeColor(id); return `--tc:${c.c};--tcl:${c.l};--tcd:${c.d}`; },
+  orderChip(o) {
+    if (!o) return '<span class="chip none">未注文</span>';
+    if (o.status === 'cancelled') return '<span class="chip cancel">✕ キャンセル済み</span>';
+    if (o.pickup_at) return '<span class="chip pick">✔ 受け取り済み</span>';
+    return '<span class="chip ok">● 注文済み</span>';
+  },
+
+  // ---------- modal ----------
+  modal(title, html, { wide = false, onOpen } = {}) {
+    return new Promise((resolve) => {
+      const bg = document.createElement('div'); bg.className = 'modal-bg';
+      bg.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true"><div class="mh"><h2>${title}</h2><button class="x" aria-label="閉じる">×</button></div><div class="mb">${html}</div></div>`;
+      document.body.appendChild(bg);
+      const close = (v) => { bg.remove(); resolve(v); };
+      bg.querySelector('.x').onclick = () => close(null);
+      bg.addEventListener('click', (e) => { if (e.target === bg) close(null); });
+      if (onOpen) onOpen(bg.querySelector('.modal'), close);
+    });
+  },
+  confirm(title, html, okLabel = 'OK', danger = false) {
+    return App.modal(title, `<div>${html}</div><div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn ${danger ? 'danger' : 'pri'}" data-a="ok">${okLabel}</button></div>`, {
+      onOpen: (m, close) => { m.querySelector('[data-a=no]').onclick = () => close(false); m.querySelector('[data-a=ok]').onclick = () => close(true); },
+    });
+  },
+  prompt(title, label, { placeholder = '', required = false, okLabel = 'OK', danger = false } = {}) {
+    return App.modal(title, `<div class="field"><label class="f">${label}</label><textarea class="input" placeholder="${App.esc(placeholder)}"></textarea></div>
+      <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn ${danger ? 'danger' : 'pri'}" data-a="ok">${okLabel}</button></div>`, {
+      onOpen: (m, close) => {
+        const ta = m.querySelector('textarea');
+        m.querySelector('[data-a=no]').onclick = () => close(null);
+        m.querySelector('[data-a=ok]').onclick = () => { if (required && !ta.value.trim()) { App.toast('入力してください', true); return; } close(ta.value.trim()); };
+      },
+    });
+  },
+  showPassword(title, who, pw) {
+    return App.modal(title, `<p>${App.esc(who)} さんの仮パスワードです。本人に伝えてください（この画面を閉じると再表示できません）。</p>
+      <p style="font-size:1.6rem;font-weight:700;letter-spacing:.08em;text-align:center;background:var(--bg);padding:12px;border-radius:10px;user-select:all">${App.esc(pw)}</p>
+      <p class="small muted">ログインは「社員番号＋このパスワード」。最初のログインでパスワード変更が求められます。</p>`);
+  },
+  zoomImage(src) {
+    const z = document.createElement('div'); z.className = 'zoomer';
+    z.innerHTML = `<div class="zc"><button data-z="-">－</button><button data-z="+">＋</button><button data-z="x">×</button></div><img src="${src}" alt="メニュー">`;
+    document.body.appendChild(z);
+    const img = z.querySelector('img'); let s = 1;
+    const apply = () => { img.style.width = (img.naturalWidth * s) + 'px'; };
+    const fit = () => { s = Math.min(1, window.innerWidth / (img.naturalWidth || window.innerWidth)); apply(); };
+    img.onload = fit; if (img.complete) fit();
+    z.querySelector('.zc').onclick = (e) => { const a = e.target.dataset.z; if (a === 'x') z.remove(); if (a === '+') { s *= 1.4; apply(); } if (a === '-') { s /= 1.4; apply(); } };
+  },
+
+  // ---------- ファイル保存・印刷（デモでは差し替え） ----------
+  async download(blob, filename) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  },
+  printHtml(html) {
+    const w = window.open('', '_blank');
+    if (!w) return App.toast('ポップアップがブロックされました', true);
+    w.document.write(html); w.document.close();
+  },
+
+  // ---------- 画面遷移 ----------
+  NAV: [['/home', '🏠', 'ホーム'], ['/order', '🍱', 'お弁当注文'], ['/menu', '📋', 'メニュー表'], ['/history', '🕘', '注文履歴'], ['/pickup', '✅', '受け取り確認'], ['/mypage', '👤', 'マイページ']],
+  ADMIN_NAV: [['/admin', '📊', 'ダッシュボード'], ['/admin/daily', '👥', '日別注文者一覧'], ['/admin/sheet', '📄', '発注書'], ['/admin/monthly', '🧮', '月別集計（給与控除）'],
+    ['/admin/employees', '🪪', '従業員'], ['/admin/calendar', '📅', '会社カレンダー'], ['/admin/menus', '🖼️', 'メニュー表登録'], ['/admin/settings', '⚙️', '設定（届け先・価格・締切）']],
+  route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
+  go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
+
+  async start() {
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="#/"]'); if (!a) return;
+      e.preventDefault(); App.go(a.getAttribute('href').slice(1));
+    });
+    window.addEventListener('popstate', () => { App._h = location.hash.slice(1) || '/home'; App.render(); });
+    if (location.hash.startsWith('#/')) App._h = location.hash.slice(1);
+    try { await Store.init(); }
+    catch (e) { document.getElementById('app').innerHTML = `<div class="login"><div class="alert err">${App.esc(e.message)}</div></div>`; return; }
+    if (await Store.needsSetup().catch(() => false)) return App.renderSetup();
+    Store.onUser(async (me, err) => {
+      App.me = me;
+      if (!me) return App.renderLogin(err);
+      App.M = await Store.master(true);
+      App.render();
+    });
+  },
+
+  layout() {
+    const u = App.me; const admin = u.role === 'admin'; const { path } = App.route();
+    const link = ([p, ic, label]) => `<a href="#${p}" class="${path === p ? 'on' : ''}"><span class="ic">${ic}</span><span>${label}</span></a>`;
+    document.getElementById('app').innerHTML = `
+      <header class="topbar"><div class="brand">🍱 お弁当発注・管理</div>
+        <span class="who">${App.esc(u.name)}${admin ? '（管理者）' : ''}</span>
+        ${admin ? '<button class="iconbtn" onclick="App.go(\'/admin\')" title="管理メニュー">管理</button>' : ''}
+      </header>
+      <div class="shell">
+        <nav class="side">${App.NAV.map(link).join('')}${admin ? `<div class="sec">管理メニュー</div>${App.ADMIN_NAV.map(link).join('')}` : ''}
+          <div class="sec">アカウント</div><a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a></nav>
+        <main id="main"></main>
+      </div>
+      <nav class="bottomnav">${App.NAV.map(([p, ic, l]) => `<a href="#${p}" class="${path === p ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('お弁当', '').replace('受け取り確認', '受け取り')}</a>`).join('')}</nav>`;
+  },
+  async render() {
+    App.cleanups.forEach((f) => { try { f(); } catch (_) {} }); App.cleanups = [];
+    if (!App.me) return App.renderLogin();
+    const { path, query } = App.route();
+    if (App.me.must_change && path !== '/password') { App._h = '/password'; return App.render(); }
+    App.layout();
+    const main = App.$('#main');
+    let page = App.pages[path];
+    if (path.startsWith('/admin') && App.me.role !== 'admin') page = null;
+    if (!page) { main.innerHTML = '<div class="card">ページが見つかりません。<a href="#/home">ホームへ</a></div>'; return; }
+    main.innerHTML = '<p class="muted">読み込み中…</p>';
+    window.scrollTo(0, 0);
+    try { await page(main, query); } catch (e) { console.error(e); main.innerHTML = `<div class="alert err">${App.esc(e.message)}</div>`; }
+  },
+  watch(unsub) { App.cleanups.push(unsub); },
+
+  renderLogin(msg) {
+    document.getElementById('app').innerHTML = `
+      <div class="login"><div class="logo"><div class="mk">🍱</div><h1>お弁当発注・管理</h1><p class="muted small">社員番号と個人パスワードでログインしてください</p></div>
+      <form class="card" id="loginForm" autocomplete="on">
+        <div class="field"><label class="f" for="le">社員番号</label><input class="input" id="le" name="username" autocomplete="username" inputmode="latin" placeholder="例：E0001" required></div>
+        <div class="field"><label class="f" for="lp">パスワード</label><input class="input" id="lp" type="password" autocomplete="current-password" required></div>
+        <div id="lerr" class="alert err ${msg ? '' : 'hidden'}">${App.esc(msg || '')}</div>
+        <button class="btn pri big" type="submit" style="margin-top:6px">ログイン</button>
+        <p class="small muted center" style="margin:12px 0 0">パスワードを忘れた場合は管理者へ連絡してください</p>
+      </form></div>`;
+    App.$('#loginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const err = App.$('#lerr'); err.classList.add('hidden');
+      try { await Store.login(App.$('#le').value, App.$('#lp').value); }
+      catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
+    };
+  },
+  renderSetup() {
+    document.getElementById('app').innerHTML = `
+      <div class="login"><div class="logo"><div class="mk">🍱</div><h1>はじめの設定</h1><p class="muted small">最初の管理者アカウントを作ります（この画面は1回だけ表示されます）</p></div>
+      <form class="card" id="sf">
+        <div class="field"><label class="f">会社名（発注書に記載）</label><input class="input" id="sc"></div>
+        <div class="field"><label class="f">あなたの社員番号</label><input class="input" id="se" required></div>
+        <div class="field"><label class="f">氏名</label><input class="input" id="sn" required placeholder="例：吉井 蓮"></div>
+        <div class="field"><label class="f">パスワード（8文字以上）</label><input class="input" id="sp" type="password" minlength="8" required></div>
+        <button class="btn pri big">管理者を作成して始める</button></form></div>`;
+    App.$('#sf').onsubmit = async (e) => {
+      e.preventDefault();
+      await App.run(() => Store.setup({ company: App.$('#sc').value.trim(), emp_no: App.$('#se').value.trim(), name: App.$('#sn').value.trim().replace(/　/g, ' '), password: App.$('#sp').value }), '作成しました');
+      location.reload();
+    };
+  },
+  async logout() { await Store.logout(); App._h = '/home'; },
+};
