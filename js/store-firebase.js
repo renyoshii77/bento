@@ -1,7 +1,7 @@
 /* データ保存（Firebase：Authentication ＋ Cloud Firestore、無料プランで動作） */
 'use strict';
 window.Store = (() => {
-  let auth, db, me = null, mc = null, mAt = 0, registering = false, handleUser = null;
+  let auth, db, me = null, mc = null, mAt = 0, menuList = null, menuAt = 0; const blobs = new Map(); let registering = false, handleUser = null;
   const DOMAIN = '@bento.local'; // ログイン用の内部アドレス（メールは送られない）
   const enc = (s) => String(s).split('').map((c) => (/[a-z0-9]/.test(c) ? c : '_' + c.charCodeAt(0).toString(16))).join('');
   const emailOf = (empNo, suffix = '') => `${enc(empNo)}${suffix}${DOMAIN}`;
@@ -180,23 +180,37 @@ window.Store = (() => {
     },
 
     // ---------- メニュー表（Firestoreに分割保存。無料プランのため） ----------
-    async menus() { return docs(await db.collection('menus').get()); },
+    // メニュー一覧は1分間使い回す。画像は一度読んだら端末に残して、2回目からはすぐ表示
+    async menus() {
+      if (menuList && Date.now() - menuAt < 60000) return menuList;
+      menuList = docs(await db.collection('menus').get()); menuAt = Date.now(); return menuList;
+    },
     async uploadMenu(meta, blob) {
       return wrap(async () => {
         const id = String(Date.now());
         const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
         const CH = 700000; const chunks = Math.ceil(b64.length / CH);
-        for (let i = 0; i < chunks; i++) await db.doc(`menu_chunks/${id}_${i}`).set({ data: b64.slice(i * CH, (i + 1) * CH) });
+        await Promise.all([...Array(chunks).keys()].map((i) => db.doc(`menu_chunks/${id}_${i}`).set({ data: b64.slice(i * CH, (i + 1) * CH) })));
         await db.doc('menus/' + id).set({ ...meta, mime: blob.type, size: blob.size, chunks, created_at: L.jst().datetime, by: me.name });
+        menuList = null;
       });
     },
-    async deleteMenu(m) { return wrap(async () => { for (let i = 0; i < m.chunks; i++) await db.doc(`menu_chunks/${m.id}_${i}`).delete(); await db.doc('menus/' + m.id).delete(); }); },
+    async deleteMenu(m) { return wrap(async () => { await Promise.all([...Array(m.chunks).keys()].map((i) => db.doc(`menu_chunks/${m.id}_${i}`).delete())); await db.doc('menus/' + m.id).delete(); menuList = null; blobs.delete(m.id); }); },
     async menuBlob(m) {
-      let b64 = '';
-      for (let i = 0; i < m.chunks; i++) b64 += (await db.doc(`menu_chunks/${m.id}_${i}`).get()).data().data;
-      const bin = atob(b64); const u = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      return new Blob([u], { type: m.mime });
+      if (blobs.has(m.id)) return blobs.get(m.id);
+      const p = (async () => {
+        const part = async (i) => {
+          const r = db.doc(`menu_chunks/${m.id}_${i}`);
+          try { const c = await r.get({ source: 'cache' }); if (c.exists) return c.data().data; } catch (_) {}
+          return (await r.get()).data().data;
+        };
+        const b64 = (await Promise.all([...Array(m.chunks).keys()].map(part))).join('');
+        const bin = atob(b64); const u = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        return new Blob([u], { type: m.mime });
+      })();
+      blobs.set(m.id, p); p.catch(() => blobs.delete(m.id));
+      return p;
     },
   };
 })();

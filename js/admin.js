@@ -336,12 +336,12 @@
   // ================= メニュー表登録 =================
   // 画像は自動で縮小（無料プランの保存容量を節約）
   async function shrinkImage(file) {
-    if (!/^image\//.test(file.type) || file.size < 600000) return file;
+    if (!/^image\//.test(file.type) || file.size < 300000) return file;
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
-    const scale = Math.min(1, 1800 / Math.max(img.width, img.height));
+    const scale = Math.min(1, 1500 / Math.max(img.width, img.height)); // スマホで読める大きさに軽くする
     const c = document.createElement('canvas'); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return new Promise((res) => c.toBlob((b) => res(b), 'image/jpeg', 0.85));
+    return new Promise((res) => c.toBlob((b) => res(b), 'image/jpeg', 0.8));
   }
   P['/admin/menus'] = async (el) => {
     const render = async () => {

@@ -17,13 +17,13 @@
   // メニューのファイル本体を読み込んで表示（画像はタップで拡大、PDFは別画面で拡大）
   async function fillMenus(root) {
     const all = await Store.menus();
-    for (const box of $$('[data-mid]', root)) {
-      const m = all.find((x) => x.id === box.dataset.mid); if (!m) continue;
+    await Promise.all($$('[data-mid]', root).map(async (box) => {
+      const m = all.find((x) => x.id === box.dataset.mid); if (!m) return;
       const blob = await Store.menuBlob(m); const url = URL.createObjectURL(blob);
       const body = $('.mbody', box);
       if (/^image\//.test(m.mime)) { body.className = 'mbody'; body.innerHTML = `<img src="${url}" alt="メニュー"><p class="small muted center">画像をタップすると拡大できます</p>`; $('img', body).onclick = () => App.zoomImage(url); }
       else if (m.mime === 'application/pdf') { body.className = 'mbody'; body.innerHTML = `<iframe src="${url}" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:8px" title="メニューPDF"></iframe><button class="btn block" style="margin-top:8px">🔍 PDFを保存して大きく見る</button>`; $('button', body).onclick = () => App.download(blob, m.name || 'menu.pdf'); }
-    }
+    }));
   }
   App.showMenuModal = async (date) => {
     App.modal(`${md(date)} のメニュー`, await menuHtml(date), { wide: true, onOpen: (m) => fillMenus(m) });
