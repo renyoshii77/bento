@@ -23,6 +23,7 @@ window.Store = (() => {
       if (!window.FIREBASE_CONFIG || !window.FIREBASE_CONFIG.apiKey) throw L.err('js/config.js に Firebase の設定が入っていません（導入方法を参照）');
       firebase.initializeApp(window.FIREBASE_CONFIG);
       auth = firebase.auth(); db = firebase.firestore();
+      try { await db.enablePersistence({ synchronizeTabs: true }); } catch (_) {} // 2回目以降はスマホに残したデータですぐ表示
     },
     async needsSetup() { return !(await db.doc('config/setup').get()).exists; },
     onUser(cb) {
@@ -31,7 +32,9 @@ window.Store = (() => {
         try {
           const l = await db.doc('auth/' + u.uid).get();
           if (!l.exists) { await auth.signOut(); return cb(null, 'このアカウントは使えません（パスワードがリセットされた可能性があります）'); }
+          mc = null; const pre = this.master(true).catch(() => null); // 自分の情報と同時に、メニューの種類・届け先なども読み込み始める
           const e = await db.doc('employees/' + l.data().emp).get();
+          await pre;
           if (!e.exists || !e.data().active) { await auth.signOut(); return cb(null, 'このアカウントは無効化されています'); }
           me = { ...e.data(), emp: e.id }; cb(me);
         } catch (err) { cb(null, friendly(err).message); }

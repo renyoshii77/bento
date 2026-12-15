@@ -139,7 +139,7 @@ const L = {
       return L.parseCsv(t);
     }
     if (!/\.xlsx$/i.test(file.name)) throw L.err('.xlsx または .csv ファイルを選んでください（.xls は Excel で .xlsx に保存し直してください）');
-    if (!window.ExcelJS) throw L.err('Excel機能を読み込めませんでした（通信環境を確認してください）');
+    await L.loadExcel();
     const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
     const ws = wb.worksheets[0]; const rows = [];
     ws.eachRow({ includeEmpty: false }, (row) => {
@@ -236,7 +236,7 @@ const L = {
     return { rows: out.map((x, i) => ({ ...x, line: i + 1, errors: [], use: true })), range };
   },
   async readCalendarFile(file) {
-    if (/\.xlsx$/i.test(file.name) && window.ExcelJS) {
+    if (/\.xlsx$/i.test(file.name) && await L.loadExcel().then(() => true, () => false)) {
       const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
       // 期間（例「2026.3.16～2027.3.15」）がどこかのシートに書いてあれば、その範囲だけ取り込む
       let range = null;
@@ -258,8 +258,14 @@ const L = {
     const esc = (v) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     return '﻿' + [headers, ...rows].map((r) => r.map(esc).join(',')).join('\r\n') + '\r\n';
   },
+  // Excel機能（約1MB）は使う時だけ読み込む
+  loadExcel() {
+    if (window.ExcelJS) return Promise.resolve();
+    if (!L._xl) L._xl = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload = () => res(); s.onerror = () => { L._xl = null; rej(L.err('Excel機能を読み込めませんでした（通信環境を確認してください）')); }; document.head.appendChild(s); });
+    return L._xl;
+  },
   async xlsx(sheetName, headers, rows) {
-    if (!window.ExcelJS) throw L.err('Excel機能を読み込めませんでした（通信環境を確認してください）');
+    await L.loadExcel();
     const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet(sheetName.slice(0, 31));
     const h = ws.addRow(headers); h.font = { bold: true };
     h.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8F0EC' } }; });

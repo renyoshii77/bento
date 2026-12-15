@@ -112,11 +112,10 @@ const App = {
     if (location.hash.startsWith('#/')) App._h = location.hash.slice(1);
     try { await Store.init(); }
     catch (e) { document.getElementById('app').innerHTML = `<div class="login"><div class="alert err">${App.esc(e.message)}</div></div>`; return; }
-    if (await Store.needsSetup().catch(() => false)) return App.renderSetup();
     Store.onUser(async (me, err) => {
       App.me = me;
-      if (!me) return App.renderLogin(err);
-      App.M = await Store.master(true);
+      if (!me) { if (await Store.needsSetup().catch(() => false)) return App.renderSetup(); return App.renderLogin(err); }
+      App.M = await Store.master();
       App.render();
     });
   },
