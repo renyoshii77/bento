@@ -130,7 +130,7 @@ const App = {
     document.getElementById('app').innerHTML = `
       <header class="topbar"><div class="brand">🍱 お弁当発注・管理</div>
         <span class="who">${App.esc(u.name)}${admin ? '（管理者）' : ''}</span>
-        ${admin ? '<button class="iconbtn" onclick="App.go(\'/admin\')" title="管理メニュー">管理</button>' : ''}
+        <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen')" title="メニュー">☰ メニュー</button>
       </header>
       <div class="shell">
         <nav class="side">${App.NAV.map(link).join('')}${admin ? `<div class="sec">管理メニュー</div>${App.ADMIN_NAV.map(link).join('')}` : ''}
@@ -141,6 +141,7 @@ const App = {
   },
   async render() {
     App.cleanups.forEach((f) => { try { f(); } catch (_) {} }); App.cleanups = [];
+    document.body.classList.remove('navopen');
     if (!App.me) return App.renderLogin();
     const { path, query } = App.route();
     if (App.me.must_change && path !== '/password') { App._h = '/password'; return App.render(); }
