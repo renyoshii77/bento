@@ -227,15 +227,17 @@
     const form = (e) => App.modal(e ? '従業員の編集' : '従業員の新規登録', `
       <div class="grid md-g2"><div class="field"><label class="f">社員番号 *（ログインに使用）</label><input class="input" id="no" value="${esc(e ? e.id : '')}" ${e ? 'disabled' : ''}></div>
       <div class="field"><label class="f">氏名 *</label><input class="input" id="nm" value="${esc(e ? e.name : '')}"></div>
-      <div class="field"><label class="f">部署</label><select class="input" id="dp"><option value="">（未設定）</option>${App.M.depts.filter((d) => d.active || (e && d.id === e.dept_id)).map((d) => `<option value="${d.id}" ${e && e.dept_id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
-      <div class="field"><label class="f">いつもの届け先 *</label><select class="input" id="st">${siteOpts(e ? e.site_id : activeSites()[0].id)}</select></div>
+      ${e ? '' : '<div class="alert info" style="grid-column:1/-1">部署と届け先は、本人が最初のログインの時に自分で選びます。</div>'}
+      <div class="field" ${e ? '' : 'hidden'}><label class="f">部署</label><select class="input" id="dp"><option value="">（未設定）</option>${App.M.depts.filter((d) => d.active || (e && d.id === e.dept_id)).map((d) => `<option value="${d.id}" ${e && e.dept_id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
+      <div class="field" ${e ? '' : 'hidden'}><label class="f">いつもの届け先 *</label><select class="input" id="st">${siteOpts(e ? e.site_id : activeSites()[0].id)}</select></div>
       <div class="field"><label class="f">権限</label><select class="input" id="rl"><option value="user">一般</option><option value="admin" ${e && e.role === 'admin' ? 'selected' : ''}>管理者</option></select></div></div>
       <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok">${e ? '保存' : '登録する'}</button></div>`, {
       wide: true,
       onOpen: (m, close) => {
         $('[data-a=no]', m).onclick = () => close();
         $('[data-a=ok]', m).onclick = async () => {
-          const data = { name: $('#nm', m).value.trim().replace(/　/g, ' '), dept_id: $('#dp', m).value || null, site_id: $('#st', m).value, role: $('#rl', m).value };
+          const data = e ? { name: $('#nm', m).value.trim().replace(/　/g, ' '), dept_id: $('#dp', m).value || null, site_id: $('#st', m).value, role: $('#rl', m).value }
+            : { name: $('#nm', m).value.trim().replace(/　/g, ' '), dept_id: null, site_id: activeSites()[0].id, role: $('#rl', m).value, needs_profile: true };
           if (!data.name) return App.toast('氏名を入力してください', true);
           if (e) { if (e.id === App.me.emp && data.role !== 'admin') return App.toast('自分の管理者権限は外せません', true); await App.run(() => Store.updateEmployee(e.id, data), '保存しました'); close(); }
           else {

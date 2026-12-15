@@ -73,8 +73,8 @@ service cloud.firestore {
     match /employees/{emp} {
       allow read: if isAdmin() || (active() && emp == myEmp());
       allow write: if isAdmin() || (inSetup() && request.resource.data.role == 'admin');
-      // 本人はパスワード変更済みの印だけ更新できる
-      allow update: if active() && emp == myEmp() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['must_change', 'updated_at']);
+      // 本人はパスワード変更済みの印と、自分の部署・いつもの届け先だけ更新できる
+      allow update: if active() && emp == myEmp() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['must_change', 'updated_at', 'dept_id', 'site_id', 'needs_profile']);
       // 本人のパスワード登録（はじめて・再登録）
       allow update: if signedIn() && resource.data.pending == true && claimingEmp() == emp
         && request.resource.data.pending == false && request.resource.data.uid == request.auth.uid

@@ -63,6 +63,7 @@ window.Store = (() => {
       D.pw[e.emp_no] = h(pw); e.pending = false; save();
       return this.login(e.emp_no, pw);
     },
+    async saveMyProfile(data) { Object.assign(D.employees[me.emp], { dept_id: data.dept_id || null, site_id: data.site_id, needs_profile: false }); Object.assign(me, data, { needs_profile: false }); save(); },
     async changePassword(cur, next) {
       if (D.pw[me.emp] !== h(cur)) throw L.err('現在のパスワードが正しくありません');
       D.pw[me.emp] = h(next); D.employees[me.emp].must_change = false; me.must_change = false; save();

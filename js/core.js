@@ -154,6 +154,7 @@ const App = {
     if (!App.me) return App.renderLogin();
     const { path, query } = App.route();
     if (App.me.must_change && path !== '/password') { App._h = '/password'; return App.render(); }
+    if (App.me.needs_profile && path !== '/profile') { App._h = '/profile'; return App.render(); }
     App.layout();
     const main = App.$('#main');
     let page = App.pages[path];

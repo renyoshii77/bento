@@ -319,7 +319,7 @@
         </div>
         <div class="card"><h2>月別の利用実績<span class="small muted">（${Number(cdUser()) ? `${cdUser()}日締め` : '月末締め'}）</span></h2>${monthly.length ? `<div class="bars">${monthly.map((m) => `<div title="${m.ym} ${yen(m.amount)}"><span>${(m.amount / 1000).toFixed(1)}k</span><i style="height:${(m.amount / max) * 85}%"></i><span>${Number(m.ym.slice(5))}月</span></div>`).join('')}</div>` : '<p class="muted">実績はまだありません</p>'}</div>
         <div class="card"><div class="row between"><h2 style="margin:0">キャンセル履歴</h2>${cancels.length ? `<button class="btn sm" id="hideAllC">🗑 全部消す</button>` : ''}</div><div class="list">${cancels.length ? cancels.map((c) => `<div class="it"><b class="nowrap">${md(c.date)}</b><span class="grow">${esc(App.type(c.type_id).name)}<br><span class="small muted">${esc(c.cancelled_at || '')}${c.cancel_reason ? '・' + esc(c.cancel_reason) : ''}</span></span><button class="btn sm" data-hide="${esc(c.id)}" style="white-space:nowrap">🗑 消す</button></div>`).join('') : '<p class="muted">キャンセル履歴はありません</p>'}</div></div>
-        <div class="card"><div class="row"><a class="btn" href="#/history">注文履歴</a><a class="btn" href="#/password">パスワード変更</a><button class="btn danger" onclick="App.logout()">ログアウト</button></div></div>`;
+        <div class="card"><div class="row"><a class="btn" href="#/history">注文履歴</a><a class="btn" href="#/profile">部署・届け先の変更</a><a class="btn" href="#/password">パスワード変更</a><button class="btn danger" onclick="App.logout()">ログアウト</button></div></div>`;
       $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
       $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
       const hide = (list) => App.run(async () => { for (const o of list) await Store.updateOrder(o.id, { hidden: true, updated_at: L.jst().datetime }); }, '履歴から消しました')
@@ -328,6 +328,25 @@
       const hc = $('#hideAllC', el); if (hc) hc.onclick = async () => { if (await App.confirm('キャンセル履歴を消す', `キャンセル ${cancels.length}件 を履歴から消します。`, '消す')) hide(cancels); };
     };
     { const t = L.jst().date; App.watch(Store.watchOrdersOfEmp(App.me.emp, (o) => { all = o; render(); }, L.monthsBetween(L.addDays(t, -400), L.addDays(t, 62)))); }
+  };
+
+  // ================= 部署・届け先（最初のログイン時／マイページから変更） =================
+  P['/profile'] = async (el) => {
+    const M = App.M; const u = App.me; const first = !!u.needs_profile;
+    const opt = (list, cur) => list.filter((x) => x.active).map((x) => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+    el.innerHTML = `<h1>${first ? 'はじめに選んでください' : '部署・届け先の変更'}</h1><form class="card" id="pf" style="max-width:480px">
+      ${first ? `<div class="alert info" style="margin-bottom:12px">${esc(u.name)}さん、ようこそ。自分の部署と、いつもお弁当を受け取る場所を選んでください。</div>` : ''}
+      <div class="field"><label class="f">部署</label><select class="input" id="dp" required>${first ? '<option value="">選んでください</option>' : ''}${opt(M.depts, first ? '' : u.dept_id)}</select></div>
+      <div class="field"><label class="f">いつもの届け先</label><select class="input" id="st" required>${first ? '<option value="">選んでください</option>' : ''}${opt(M.sites, first ? '' : u.site_id)}</select></div>
+      <p class="small muted">届け先は注文の時に日ごとに変えることもできます。</p>
+      <button class="btn pri big">${first ? 'これではじめる' : '保存する'}</button></form>`;
+    $('#pf', el).onsubmit = async (e) => {
+      e.preventDefault();
+      const dept_id = $('#dp', el).value; const site_id = $('#st', el).value;
+      if (!dept_id || !site_id) return App.toast('部署と届け先を選んでください', true);
+      await App.run(() => Store.saveMyProfile({ dept_id, site_id }), '保存しました');
+      App.me = await Store.reloadMe(); App.go(first ? '/home' : '/mypage');
+    };
   };
 
   // ================= パスワード変更 =================

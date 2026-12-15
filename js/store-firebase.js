@@ -191,6 +191,8 @@ window.Store = (() => {
         await b.commit();
       });
     },
+    // 本人が部署・いつもの届け先を選ぶ
+    async saveMyProfile(data) { return wrap(async () => { await db.doc('employees/' + me.emp).update({ dept_id: data.dept_id || null, site_id: data.site_id, needs_profile: false, updated_at: L.jst().datetime }); Object.assign(me, data, { needs_profile: false }); }); },
     async updateEmployee(emp, data) { empCache = null; return wrap(() => db.doc('employees/' + emp).update({ ...data, updated_at: L.jst().datetime })); },
     // パスワード再登録：今のパスワードを使えなくして、本人が「はじめての方」から登録し直せる状態に戻す
     async resetPassword(e) {
