@@ -97,8 +97,9 @@
   // ================= お弁当注文（カレンダー） =================
   P['/order'] = async (el, query) => {
     const me = App.me; const M = App.M;
-    let mode = 'multi'; try { mode = localStorage.getItem('bento_mode') || 'multi'; } catch (_) {}
-    const st = { ym: L.jst().ym, site: me.site_id, sel: new Map(), defType: M.types.filter((t) => t.active)[0].id, mode, orders: [], done: false };
+    let last = null; try { last = localStorage.getItem('bento_type'); } catch (_) {}
+    const act0 = M.types.filter((t) => t.active);
+    const st = { ym: L.jst().ym, site: me.site_id, sel: new Map(), defType: (act0.find((t) => t.id === last) || act0[0]).id, orders: [], done: false };
     if (query.quick && query.quick !== 'today') st.ym = query.quick.slice(0, 7);
     const types = M.types.filter((t) => t.active);
     let cal = {}; let menus = [];
@@ -115,7 +116,6 @@
       }
       return out;
     };
-    const selectable = (d) => d.orderable && !d.order && !d.deadline_passed;
     const typeBtns = (cur) => types.map((t) => `<button data-t="${t.id}" class="${t.id === cur ? 'on' : ''}" style="${App.tcStyle(t.id)}">${esc(t.name)}<small>${yen(t.price)}</small></button>`).join('');
 
     const render = () => {
@@ -132,43 +132,26 @@
         if (d.cancelled) return '✕取消';
         return d.deadline_passed ? '' : '未注文';
       };
+      const step = (n, t) => `<div class="step"><span class="sn">${n}</span>${t}</div>`;
       el.innerHTML = `<h1>お弁当注文</h1>
         <div class="card">
-          <div class="row" style="margin-bottom:10px"><label class="f" style="margin:0">届け先</label>
-            <select class="input" id="site" style="width:auto;min-height:42px">${M.sites.filter((s) => s.active).map((s) => `<option value="${s.id}" ${s.id === st.site ? 'selected' : ''}>${esc(s.name)}${s.id === me.site_id ? '（いつもの届け先）' : ''}</option>`).join('')}</select></div>
-          <div class="seg block2" id="mode"><button data-m="multi" class="${st.mode === 'multi' ? 'on' : ''}">日付をタップして連続で選ぶ</button><button data-m="menu" class="${st.mode === 'menu' ? 'on' : ''}">メニューを見て1日ずつ選ぶ</button></div>
-          ${st.mode === 'multi' ? `<div style="margin-top:10px"><div class="small muted" style="margin-bottom:4px">タップした日に入れるお弁当</div><div class="typesel colored" id="defType">${typeBtns(st.defType)}</div></div>` : ''}
-          <div class="cal-head" style="margin-top:12px"><button class="btn sm" id="prev">‹ 前月</button><div class="ym">${App.ymLabel(st.ym)}</div><button class="btn sm" id="next">翌月 ›</button></div>
+          ${step(1, 'お弁当を選ぶ')}
+          <div class="typesel colored big" id="defType">${typeBtns(st.defType)}</div>
+          ${step(2, '注文したい日をタップ')}
+          <div class="small muted" style="margin:-4px 0 8px">何日でも続けて選べます。もう一度タップで外れます。注文済みの日をタップすると変更・キャンセル。</div>
+          <div class="cal-head"><button class="btn sm" id="prev">‹ 前月</button><div class="ym">${App.ymLabel(st.ym)}</div><button class="btn sm" id="next">翌月 ›</button></div>
           <div class="cal">${'日月火水木金土'.split('').map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${'<div class="day blank"></div>'.repeat(first)}
-            ${days.map((d) => `<div class="${cls(d)}" ${sty(d)} data-date="${d.date}" role="button" tabindex="0">${d.has_menu ? '<span class="mn">📋</span>' : ''}<span class="dn">${Number(d.date.slice(8))}</span><span class="st">${stat(d)}</span></div>`).join('')}</div>
-          <div class="legend small">${types.map((t) => { const c = App.typeColor(t.id); return `<span class="chip" style="background:${c.l};color:${c.d};border-color:${c.c}">● ${esc(t.name)}</span>`; }).join('')}
-            <span class="chip none" style="border-style:dashed">★ 選択中（未注文）</span><span class="chip none">✔ 受け取り済み</span><span class="chip hol">休 休日</span><span class="chip none">📋 メニューあり</span></div>
-          <p class="small muted" style="margin:8px 0 0">${st.mode === 'multi' ? '必要な日付を続けてタップ → 下の「注文する」で確定。もう一度タップすると外れます。' : '日付をタップすると、その日のメニューを見ながらお弁当を選べます。'}注文済みの日をタップすると変更・キャンセルできます。当日分の締切：<b>${esc(M.settings.deadline)}</b></p>
+            ${days.map((d) => `<div class="${cls(d)}" ${sty(d)} data-date="${d.date}" role="button" tabindex="0"><span class="dn">${Number(d.date.slice(8))}</span><span class="st">${stat(d)}</span></div>`).join('')}</div>
+          <div class="legend small">${types.map((t) => { const c = App.typeColor(t.id); return `<span class="chip" style="background:${c.l};color:${c.d};border-color:${c.c}">● ${esc(t.name)}</span>`; }).join('')}<span class="chip hol">休 休み</span></div>
+          <div class="row between" style="margin-top:12px"><a class="btn sm" href="#/menu">📋 今週・来週のメニュー</a>
+            <label class="small row" style="gap:6px">届け先<select class="input" id="site" style="width:auto;min-height:38px">${M.sites.filter((s) => s.active).map((s) => `<option value="${s.id}" ${s.id === st.site ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label></div>
+          <p class="small muted" style="margin:8px 0 0">当日分の締切：<b>${esc(M.settings.deadline)}</b></p>
+          ${st.sel.size ? '' : `<div class="hint">${step(3, '下に出る「注文する」を押して確定')}</div>`}
         </div>
-        <div class="card"><h2>まとめて選択</h2>
-          <div class="row"><button class="btn sm" data-q="thisweek">今週</button><button class="btn sm" data-q="nextweek">来週</button><button class="btn sm" data-q="month">この月の出勤日すべて</button><button class="btn sm danger" data-q="clear">選択を解除</button></div>
-          ${st.mode === 'menu' ? `<h3 style="margin-top:14px">まとめて選んだ日に入れるお弁当</h3><div class="typesel colored" id="defType">${typeBtns(st.defType)}</div>` : ''}
-        </div>
-        ${st.sel.size ? `<div class="card"><h2>選択中 <span class="chip warn">${st.sel.size}日</span></h2><div class="list">${[...st.sel.entries()].sort().map(([date, t]) => `<div class="it"><span class="tdot" style="background:${App.typeColor(t).c}"></span><b class="nowrap">${md(date)}</b>
-          <select class="input grow" data-date="${date}" style="min-height:42px">${types.map((x) => `<option value="${x.id}" ${x.id === t ? 'selected' : ''}>${esc(x.name)} ${yen(x.price)}</option>`).join('')}</select>
-          <button class="btn sm" data-menu="${date}">📋</button><button class="btn sm danger" data-del="${date}" aria-label="外す">✕</button></div>`).join('')}</div></div>
-          <div class="orderbar"><div class="grow"><b>★ ${st.sel.size}日選択中</b><div class="small">合計（目安）${yen(total)}</div></div><button class="btn sm" id="clearSel">クリア</button><button class="btn pri" id="goConfirm">注文する</button></div>` : ''}`;
+        ${st.sel.size ? `<div class="orderbar"><div class="grow"><b>${st.sel.size}日分を選択中</b><div class="small">合計 ${yen(total)}</div></div><button class="btn sm" id="clearSel">やめる</button><button class="btn pri" id="goConfirm">③ 注文する</button></div>` : ''}`;
       bind(days);
     };
 
-    const daySheet = async (d) => {
-      const cur = st.sel.get(d.date);
-      App.modal(`${md(d.date)} のお弁当`, `<p class="small muted" style="margin:0 0 8px">お弁当を選ぶと選択中に入ります（まだ注文は確定しません）</p>
-        <div class="typesel colored">${typeBtns(cur)}</div>${cur ? '<button class="btn danger block" id="unsel" style="margin-top:8px">この日は選択から外す</button>' : ''}
-        <h3 style="margin-top:16px">この日のメニュー</h3>${await menuHtml(d.date)}`, {
-        wide: true,
-        onOpen: (m, close) => {
-          fillMenus(m);
-          $$('.typesel button', m).forEach((b) => b.onclick = () => { st.sel.set(d.date, b.dataset.t); st.defType = b.dataset.t; close(); render(); });
-          const u = $('#unsel', m); if (u) u.onclick = () => { st.sel.delete(d.date); close(); render(); };
-        },
-      });
-    };
     const orderDialog = (d) => {
       const o = d.order; const locked = d.deadline_passed;
       let type = o.type_id;
@@ -192,37 +175,20 @@
         },
       });
     };
-    const selectRange = async (from, to) => {
-      const c = await Store.calendar(from, to); const now = L.jst();
-      for (let d = from; d <= to; d = L.addDays(d, 1)) {
-        const di = L.dayInfo(d, c);
-        if (di.orderable && !L.deadlinePassed(d, now, dl()) && !st.orders.some((o) => o.date === d && o.status === 'active') && !st.sel.has(d)) st.sel.set(d, st.defType);
-      }
-    };
     const bind = (days) => {
       $('#prev', el).onclick = async () => { st.ym = App.addMonth(st.ym, -1); await load(); render(); };
       $('#next', el).onclick = async () => { st.ym = App.addMonth(st.ym, 1); await load(); render(); };
       $('#site', el).onchange = (e) => { st.site = e.target.value; render(); };
-      $$('#mode button', el).forEach((b) => b.onclick = () => { st.mode = b.dataset.m; try { localStorage.setItem('bento_mode', st.mode); } catch (_) {} render(); });
-      $$('#defType button', el).forEach((b) => b.onclick = () => { st.defType = b.dataset.t; render(); });
+      $$('#defType button', el).forEach((b) => b.onclick = () => { st.defType = b.dataset.t; try { localStorage.setItem('bento_type', st.defType); } catch (_) {} render(); });
       $$('.day[data-date]', el).forEach((n) => n.onclick = () => {
         const d = days.find((x) => x.date === n.dataset.date);
         if (d.order) return orderDialog(d);
         if (!d.orderable) return App.toast(`${md(d.date)} は${d.label}のため注文できません${d.note ? `（${d.note}）` : ''}`, true);
         if (d.deadline_passed) return App.toast('締切を過ぎているため注文できません', true);
-        if (st.mode === 'multi') { if (st.sel.has(d.date)) st.sel.delete(d.date); else st.sel.set(d.date, st.defType); render(); } else daySheet(d);
-      });
-      $$('[data-q]', el).forEach((b) => b.onclick = async () => {
-        const today = L.jst().date; const mon = L.addDays(today, -((new Date(today + 'T00:00:00').getDay() + 6) % 7));
-        if (b.dataset.q === 'clear') st.sel.clear();
-        if (b.dataset.q === 'thisweek') await selectRange(today, L.addDays(mon, 6));
-        if (b.dataset.q === 'nextweek') await selectRange(L.addDays(mon, 7), L.addDays(mon, 13));
-        if (b.dataset.q === 'month') days.filter(selectable).forEach((d) => { if (!st.sel.has(d.date)) st.sel.set(d.date, st.defType); });
+        // 同じお弁当で選んだ日をもう一度タップ → 外す／違うお弁当を選んでからタップ → そのお弁当に変える
+        if (st.sel.get(d.date) === st.defType) st.sel.delete(d.date); else st.sel.set(d.date, st.defType);
         render();
       });
-      $$('select[data-date]', el).forEach((s) => s.onchange = () => { st.sel.set(s.dataset.date, s.value); render(); });
-      $$('[data-del]', el).forEach((b) => b.onclick = () => { st.sel.delete(b.dataset.del); render(); });
-      $$('[data-menu]', el).forEach((b) => b.onclick = () => App.showMenuModal(b.dataset.menu));
       const cs = $('#clearSel', el); if (cs) cs.onclick = () => { st.sel.clear(); render(); };
       const gc = $('#goConfirm', el); if (gc) gc.onclick = confirmOrder;
     };

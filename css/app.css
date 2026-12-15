@@ -173,3 +173,8 @@ table.t td.n,table.t th.n{text-align:right}
 .phitems{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
 .phitem{border:2px solid;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;align-items:center;font-weight:700;font-size:.85rem}
 .phitem b{font-size:2rem;line-height:1.1}
+
+.step{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1rem;margin:14px 0 8px}.step:first-child{margin-top:0}
+.step .sn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--pri);color:#fff;font-size:.9rem;flex:none}
+.typesel.big button{min-height:64px;font-size:1rem}
+.hint{margin-top:6px;opacity:.75}
