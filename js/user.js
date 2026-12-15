@@ -256,15 +256,17 @@
   };
 
   // ================= メニュー表 =================
-  P['/menu'] = async (el, query) => {
-    let date = query.date || L.jst().date;
+  P['/menu'] = async (el) => {
+    const today = L.jst().date; const mon = L.addDays(today, -((new Date(today + 'T00:00:00').getDay() + 6) % 7));
+    let off = 0;
     const render = async () => {
-      el.innerHTML = `<h1>メニュー表</h1><div class="card">
-        <div class="row"><button class="btn sm" id="pv">‹ 前日</button><input type="date" class="input" id="dt" value="${date}" style="width:auto;min-height:42px"><button class="btn sm" id="nx">翌日 ›</button></div>
-        <h2 style="margin-top:14px">${md(date)}</h2><div id="mv">${await menuHtml(date)}</div></div>`;
-      $('#pv', el).onclick = () => { date = L.addDays(date, -1); render(); };
-      $('#nx', el).onclick = () => { date = L.addDays(date, 1); render(); };
-      $('#dt', el).onchange = (e) => { if (e.target.value) { date = e.target.value; render(); } };
+      const from = L.addDays(mon, off); const to = L.addDays(from, 6);
+      const list = (await Store.menus()).filter((m) => m.date_from <= to && m.date_to >= from).sort((a, b) => (a.date_from < b.date_from ? -1 : 1));
+      const b = (o, label) => `<button data-o="${o}" class="${off === o ? 'on' : ''}">${label}<br><small>${md(L.addDays(mon, o))}〜${md(L.addDays(mon, o + 6))}</small></button>`;
+      el.innerHTML = `<h1>メニュー表</h1><div class="card"><div class="seg block2">${b(0, '今週')}${b(7, '来週')}</div>
+        <div id="mv" style="margin-top:14px">${list.length ? list.map((m) => `<div class="menuview" data-mid="${esc(m.id)}"><div class="row between" style="margin:8px 0"><b>${esc(m.title || m.name)}</b></div><div class="mbody muted small">読み込み中…</div></div>`).join('<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">')
+          : `<div class="alert">${off ? '来週' : '今週'}のメニューはまだ登録されていません。</div>`}</div></div>`;
+      $$('[data-o]', el).forEach((x) => x.onclick = () => { off = Number(x.dataset.o); render(); });
       fillMenus(el);
     };
     await render();

@@ -348,15 +348,13 @@
       const list = (await Store.menus()).sort((a, b) => (a.date_from < b.date_from ? 1 : -1));
       const today = L.jst().date; const mon = L.addDays(today, -((new Date(today + 'T00:00:00').getDay() + 6) % 7));
       el.innerHTML = `${head('メニュー表登録')}
-        <form class="card" id="up"><div class="grid md-g3">
-          <div><label class="f">開始日</label><input type="date" class="input" name="from" value="${mon}" required></div>
-          <div><label class="f">終了日</label><input type="date" class="input" name="to" value="${L.addDays(mon, 4)}" required></div>
-          <div><label class="f">タイトル（任意）</label><input class="input" name="title" placeholder="例：12月第3週"></div>
-          <div style="grid-column:1/-1"><label class="f">メニュー表（紙のメニューは写真でOK・画像 または PDF）</label>
+        <form class="card" id="up"><div class="grid">
+          <div><label class="f">どの週のメニュー？</label><div class="seg block2" id="wsel"><button type="button" data-w="0" class="on">今週<br><small>${md(mon)}〜${md(L.addDays(mon, 6))}</small></button><button type="button" data-w="7">来週<br><small>${md(L.addDays(mon, 7))}〜${md(L.addDays(mon, 13))}</small></button></div></div>
+          <div><label class="f">メニュー表（紙のメニューは写真でOK・画像 または PDF）</label>
             <div class="row"><label class="btn pri" style="cursor:pointer">📷 写真を撮る<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
             <label class="btn" style="cursor:pointer">🖼️ 写真・ファイルを選ぶ<input type="file" id="pick" accept="image/*,.pdf" multiple hidden></label></div>
             <div id="sel" class="row" style="margin-top:8px"></div></div></div>
-          <div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="wk">今週</button><button type="button" class="btn sm" id="nwk">来週</button><span class="grow"></span><button class="btn pri">アップロード</button></div></form>
+          <div class="row" style="margin-top:12px"><span class="grow"></span><button class="btn pri">アップロード</button></div></form>
         <div class="card"><h2>登録済み</h2><div class="tablewrap"><table class="t"><thead><tr><th>期間</th><th>タイトル</th><th>登録</th><th></th></tr></thead><tbody>
           ${list.map((m) => `<tr><td class="nowrap">${md(m.date_from)}${m.date_to !== m.date_from ? `〜${md(m.date_to)}` : ''}</td><td>${esc(m.title || m.name)}</td><td class="small">${esc(m.by || '')}<br>${esc(m.created_at || '')}</td>
             <td class="nowrap"><button class="btn sm" data-v="${m.date_from}">表示</button><button class="btn sm danger" data-d="${esc(m.id)}">削除</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted center">未登録</td></tr>'}</tbody></table></div></div>`;
@@ -368,19 +366,19 @@
       drawSel();
       const addFiles = (e) => { files.push(...e.target.files); e.target.value = ''; drawSel(); };
       $('#cam', el).onchange = addFiles; $('#pick', el).onchange = addFiles;
-      $('#wk', el).onclick = () => { f.from.value = mon; f.to.value = L.addDays(mon, 4); };
-      $('#nwk', el).onclick = () => { f.from.value = L.addDays(mon, 7); f.to.value = L.addDays(mon, 11); };
+      let wOff = 0;
+      $$('#wsel button', el).forEach((b) => b.onclick = () => { wOff = Number(b.dataset.w); $$('#wsel button', el).forEach((x) => x.classList.toggle('on', x === b)); });
       f.onsubmit = async (e) => {
         e.preventDefault();
         if (!files.length) return App.toast('写真かファイルを選んでください', true);
-        if (f.to.value < f.from.value) return App.toast('期間が正しくありません', true);
+        const from = L.addDays(mon, wOff); const to = L.addDays(from, 6);
         const btn = $('button.pri[type=submit], #up > .row button.pri', el); if (btn) btn.disabled = true;
         try {
           for (const [i, file] of files.entries()) {
             const blob = await shrinkImage(file);
             if (blob.size > 5 * 1024 * 1024) throw L.err(`${file.name} が大きすぎます（5MBまで）`);
-            const title = f.title.value ? (files.length > 1 ? `${f.title.value}（${i + 1}/${files.length}）` : f.title.value) : '';
-            await Store.uploadMenu({ date_from: f.from.value, date_to: f.to.value, title, name: file.name || `menu_${i + 1}.jpg` }, blob);
+            const title = `${md(from)}〜${md(to)}のメニュー${files.length > 1 ? `（${i + 1}/${files.length}）` : ''}`;
+            await Store.uploadMenu({ date_from: from, date_to: to, title, name: file.name || `menu_${i + 1}.jpg` }, blob);
           }
           App.toast(`${files.length}枚を登録しました`); render();
         } catch (err) { App.toast(err.message, true); if (btn) btn.disabled = false; }

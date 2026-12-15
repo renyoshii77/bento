@@ -112,9 +112,21 @@ const App = {
     if (location.hash.startsWith('#/')) App._h = location.hash.slice(1);
     try { await Store.init(); }
     catch (e) { document.getElementById('app').innerHTML = `<div class="login"><div class="alert err">${App.esc(e.message)}</div></div>`; return; }
+    // 30分操作がなかったら自動でログアウト（次に開いた時にパスワードを聞く）
+    const LOCK = 30 * 60 * 1000; const KEY = 'bento_last';
+    const last = () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch (_) { return 0; } };
+    let lastSave = 0;
+    const touch = (force) => { const n = Date.now(); if (!force && n - lastSave < 20000) return; lastSave = n; try { localStorage.setItem(KEY, String(n)); } catch (_) {} };
+    const expired = () => last() && Date.now() - last() > LOCK;
+    const lock = () => { App.lockMsg = '30分操作がなかったため、ログアウトしました。もう一度ログインしてください。'; Store.logout(); };
+    ['pointerdown', 'keydown', 'scroll'].forEach((ev) => window.addEventListener(ev, () => { if (App.me) touch(); }, { passive: true }));
+    document.addEventListener('visibilitychange', () => { if (!App.me) return; if (document.hidden) touch(true); else if (expired()) lock(); });
+    setInterval(() => { if (App.me && expired()) lock(); }, 60000);
     Store.onUser(async (me, err) => {
+      if (me && !App._fresh && expired()) { App.me = null; lock(); return; }
+      App._fresh = false; if (me) touch(true);
       App.me = me;
-      if (!me) { if (await Store.needsSetup().catch(() => false)) return App.renderSetup(); return App.renderLogin(err); }
+      if (!me) { err = err || App.lockMsg; App.lockMsg = null; if (await Store.needsSetup().catch(() => false)) return App.renderSetup(); return App.renderLogin(err); }
       App.M = await Store.master();
       App.render();
     });
@@ -168,6 +180,7 @@ const App = {
     App.$('#loginForm').onsubmit = async (e) => {
       e.preventDefault();
       const err = App.$('#lerr'); err.classList.add('hidden');
+      App._fresh = true;
       try { await Store.login(App.$('#le').value, App.$('#lp').value); }
       catch (ex) { err.textContent = ex.message; err.classList.remove('hidden'); }
     };
@@ -194,6 +207,7 @@ const App = {
       if (p1.length < 4) return show('パスワードは4文字以上にしてください');
       if (p1 !== App.$('#r2').value) return show('確認用のパスワードが一致しません');
       const btn = e.submitter || App.$('#rf button[type=submit]'); btn.disabled = true;
+      App._fresh = true;
       try { await Store.register(App.$('#re').value, App.$('#rn').value, p1); }
       catch (ex) { show(ex.message); btn.disabled = false; }
     };
