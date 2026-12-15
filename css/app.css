@@ -247,3 +247,15 @@ details.site{border:0;background:#f6f9f7;box-shadow:inset 0 0 0 1px #e6ece9;bord
 .one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip{white-space:nowrap}
 .btn{white-space:nowrap}
+
+/* カレンダーのマス：文字は小さく1行、印は右上 */
+.day{overflow:hidden;padding:4px 2px 3px}
+.day .st{font-size:clamp(.62rem,2.9vw,.8rem);white-space:nowrap;letter-spacing:-.02em}
+.day .mk{position:absolute;top:2px;right:3px;font-style:normal;font-size:.62rem;line-height:1;font-weight:800;background:#fff;color:var(--pick);border-radius:999px;padding:2px 3px}
+.day .mk.sel{color:#a86a00;background:transparent}
+.day .plus{color:#b7c2bd;font-weight:400;font-size:1rem}
+/* 表：セルの中で折り返さず、横にスクロール */
+.t th,.t td{white-space:nowrap}
+.t td.wrap{white-space:normal;min-width:10em}
+/* PCの左メニュー：1行で */
+@media(min-width:900px){.side{width:250px}.side a{white-space:nowrap}.side a span:last-child{overflow:hidden;text-overflow:ellipsis}}

@@ -99,8 +99,8 @@ const App = {
   // ---------- 画面遷移 ----------
   NAV: [['/home', '🏠', 'ホーム'], ['/order', '🍱', 'お弁当注文'], ['/menu', '📋', 'メニュー表'], ['/history', '🕘', '注文履歴'], ['/pickup', '✅', '受け取り確認'], ['/mypage', '👤', 'マイページ']],
   BOTTOM: [['/home', '🏠', 'ホーム'], ['/order', '🍱', '注文'], ['/menu', '📋', 'メニュー表'], ['/mypage', '👤', 'マイページ']],
-  ADMIN_NAV: [['/admin', '📊', 'ダッシュボード'], ['/admin/daily', '👥', '日別注文者一覧'], ['/admin/sheet', '📄', '発注書'], ['/admin/monthly', '🧮', '月別集計（給与控除）'],
-    ['/admin/employees', '🪪', '従業員'], ['/admin/calendar', '📅', '会社カレンダー'], ['/admin/menus', '🖼️', 'メニュー表登録'], ['/admin/settings', '⚙️', '設定（届け先・価格・締切）']],
+  ADMIN_NAV: [['/admin', '📊', 'ダッシュボード'], ['/admin/daily', '👥', '日別注文者一覧'], ['/admin/sheet', '📄', '発注書'], ['/admin/monthly', '🧮', '月別集計（給与）'],
+    ['/admin/employees', '🪪', '従業員'], ['/admin/calendar', '📅', '会社カレンダー'], ['/admin/menus', '🖼️', 'メニュー表登録'], ['/admin/settings', '⚙️', '設定']],
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 

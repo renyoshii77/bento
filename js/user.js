@@ -135,12 +135,13 @@
       const total = [...st.sel.values()].reduce((s, t) => s + App.type(t).price, 0);
       const cls = (d) => ['day', d.date === today ? 'today' : '', d.order ? (d.order.pickup_at ? 'picked' : 'ordered') : st.sel.has(d.date) ? 'sel' : !d.orderable ? 'hol' : d.deadline_passed ? 'past' : '', !d.order && d.cancelled ? 'cxl' : ''].join(' ');
       const sty = (d) => { const id = d.order ? d.order.type_id : st.sel.get(d.date); return id ? `style="${App.tcStyle(id)}"` : ''; };
+      // マスの中は短く（記号は右上の小さい印にして、文字がはみ出ないように）
       const stat = (d) => {
-        if (d.order) return d.order.pickup_at ? `✔${short(d.order.type_id)}` : short(d.order.type_id);
-        if (st.sel.has(d.date)) return `★${short(st.sel.get(d.date))}`;
-        if (!d.orderable) return `休${d.day_type === 'public_holiday' ? '(祝)' : d.day_type === 'temp_closed' ? '(臨時)' : ''}`;
-        if (d.cancelled) return '✕取消';
-        return d.deadline_passed ? (d.date === L.jst().date && d.orderable ? '締切' : '') : '未注文';
+        if (d.order) return short(d.order.type_id) + (d.order.pickup_at ? '<i class="mk">✓</i>' : '');
+        if (st.sel.has(d.date)) return short(st.sel.get(d.date)) + '<i class="mk sel">★</i>';
+        if (!d.orderable) return d.day_type === 'public_holiday' ? '祝' : '休';
+        if (d.cancelled) return '取消';
+        return d.deadline_passed ? (d.date === L.jst().date && d.orderable ? '締切' : '') : '<span class="plus">＋</span>';
       };
       const step = (n, t) => `<div class="step"><span class="sn">${n}</span>${t}</div>`;
       el.innerHTML = `<h1>お弁当注文</h1>
@@ -152,13 +153,13 @@
           <div class="cal-head"><button class="btn sm" id="prev">‹ 前月</button><div class="ym">${App.ymLabel(st.ym)}</div><button class="btn sm" id="next">翌月 ›</button></div>
           <div class="cal">${'日月火水木金土'.split('').map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${'<div class="day blank"></div>'.repeat(first)}
             ${days.map((d) => `<div class="${cls(d)}" ${sty(d)} data-date="${d.date}" role="button" tabindex="0"><span class="dn">${Number(d.date.slice(8))}</span><span class="st">${stat(d)}</span></div>`).join('')}</div>
-          <div class="legend small">${types.map((t) => { const c = App.typeColor(t.id); return `<span class="chip" style="background:${c.l};color:${c.d};border-color:${c.c}">● ${esc(t.name)}</span>`; }).join('')}<span class="chip hol">休 休み</span></div>
+          <div class="legend small">${types.map((t) => { const c = App.typeColor(t.id); return `<span class="chip" style="background:${c.l};color:${c.d};border-color:${c.c}">● ${esc(t.name)}</span>`; }).join('')}<span class="chip hol">休・祝 お休み</span><span class="chip none">✓ 受け取り済み</span><span class="chip none">★ 選択中</span></div>
           <div class="row between" style="margin-top:12px"><a class="btn sm" href="#/menu">📋 今週・来週のメニュー</a>
             <label class="small row" style="gap:6px">届け先<select class="input" id="site" style="width:auto;min-height:38px">${M.sites.filter((s) => s.active).map((s) => `<option value="${s.id}" ${s.id === st.site ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label></div>
           <p class="small muted" style="margin:8px 0 0">当日分の締切：<b>${esc(M.settings.deadline)}</b></p>
           ${st.sel.size ? '' : `<div class="hint">${step(3, '下に出る「注文する」を押して確定')}</div>`}
         </div>
-        ${st.sel.size ? `<div class="orderbar"><div class="grow"><b>${st.sel.size}日分を選択中</b><div class="small">合計 ${yen(total)}</div></div><button class="btn sm" id="clearSel">やめる</button><button class="btn pri" id="goConfirm">③ 注文する</button></div>` : ''}`;
+        ${st.sel.size ? `<div class="orderbar"><div class="grow" style="min-width:0"><b class="nowrap" style="font-size:1.15rem">${st.sel.size}日分</b><div class="small nowrap">合計 ${yen(total)}</div></div><button class="btn sm" id="clearSel">やめる</button><button class="btn pri" id="goConfirm">③ 注文する</button></div>` : ''}`;
       bind(days);
     };
 
@@ -267,8 +268,8 @@
         <div class="stat"><div class="k">金額</div><div class="v" style="font-size:1.2rem">${yen(act.reduce((s, o) => s + o.price, 0))}</div></div>
         <div class="stat"><div class="k">キャンセル</div><div class="v">${cx.length}<small>件</small></div></div></div>
         ${cx.length ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sm" id="hideAll">🗑 キャンセル分を履歴から消す（${cx.length}件）</button></div>` : ''}
-        <div class="list">${rows.length ? rows.map((o) => `<div class="it" style="align-items:flex-start"><span class="tdot" style="margin-top:6px;background:${App.typeColor(o.type_id).c}"></span><div class="nowrap" style="width:84px"><b>${md(o.date)}</b></div>
-          <div class="grow" style="min-width:0"><div class="one"><b>${esc(App.type(o.type_id).name)}</b></div><div class="muted small nowrap">${esc(App.site(o.site_id))}・${yen(o.price)}</div>
+        <div class="list">${rows.length ? rows.map((o) => `<div class="it" style="align-items:flex-start"><span class="tdot" style="margin-top:6px;background:${App.typeColor(o.type_id).c}"></span><div class="nowrap" style="flex:none"><b>${md(o.date)}</b></div>
+          <div class="grow" style="min-width:0"><div class="one"><b>${esc(App.type(o.type_id).name)}</b></div><div class="muted small">${esc(App.site(o.site_id))}・<span class="nowrap">${yen(o.price)}</span></div>
           ${o.cancel_reason ? `<div class="small muted">キャンセル理由：${esc(o.cancel_reason)}</div>` : ''}
           <details><summary class="small muted" style="cursor:pointer">変更履歴</summary>${(o.log || []).map(logLine).join('')}</details>
           ${o.status === 'cancelled' ? `<button class="btn sm" data-hide="${esc(o.id)}" style="margin-top:6px;white-space:nowrap">🗑 消す</button>` : ''}</div>
