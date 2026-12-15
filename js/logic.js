@@ -117,6 +117,7 @@ const L = {
   },
   async unpickup(me, o) {
     const now = L.jst();
+    if (me.emp === o.emp && me.role !== 'admin' && o.date !== now.date) throw L.err('取り消しは当日だけできます');
     await Store.updateOrder(o.id, { pickup_at: null, pickup_by: null, updated_at: now.datetime, log: [...(o.log || []), L.logEntry(me, '受け取りチェックを取消')] });
   },
 

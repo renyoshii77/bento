@@ -86,12 +86,13 @@
         <div class="card" style="margin-top:14px">
           <div class="row between"><h2 style="margin:0">本日 ${md(now.date)}</h2><span class="chip ${today.orderable ? 'none' : 'hol'}">${esc(today.label)}</span></div>
           ${t ? `<div style="margin:12px 0" class="row between"><div><div style="font-size:1.3rem;font-weight:700;color:${App.typeColor(t.type_id).d}">${esc(App.type(t.type_id).name)}</div><div class="muted small">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</div></div>${App.orderChip(t)}</div>
-              ${t.pickup_at ? `<div class="alert info">✔ ${esc(t.pickup_at.slice(11, 16))} に受け取りチェック済みです</div>` : '<button class="btn pri big" id="pk">✅ 受け取りました</button>'}`
+              ${t.pickup_at ? `<div class="alert info">✔ ${esc(t.pickup_at.slice(11, 16))} に受け取りチェック済みです</div><button class="btn sm" id="unpk" style="margin-top:8px">間違えて押した時は取り消す</button>` : '<button class="btn pri big" id="pk">✅ 受け取りました</button>'}`
             : '<p class="muted">本日のお弁当は注文していません。</p>'}
         </div>
         <div class="card"><div class="row between"><h2 style="margin:0">今後の注文</h2><a href="#/order" class="small">カレンダーで注文 ›</a></div>
           <div class="list">${upcoming.length ? upcoming.map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow">${esc(App.type(o.type_id).name)}<span class="muted small">（${esc(App.site(o.site_id))}）</span></span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">予定はありません</p>'}</div></div>`;
       const pk = $('#pk', el); if (pk) pk.onclick = () => App.run(() => L.pickup(App.me, t), '受け取りを記録しました');
+      const upk = $('#unpk', el); if (upk) upk.onclick = async () => { if (await App.confirm('受け取りの取り消し', '受け取りチェックを取り消します。', '取り消す', true)) App.run(() => L.unpickup(App.me, t), '受け取りを取り消しました').catch(() => {}); };
       if (isAdmin) { if (!aUnsub) setADate(aDate); else drawPhone(); }
     }, L.monthsBetween(now.date, L.addDays(now.date, 62))));
   };
@@ -284,9 +285,10 @@
       const t = orders.find((o) => o.date === now.date && o.status === 'active');
       el.innerHTML = `<h1>受け取り確認</h1><div class="card center" style="padding:28px 16px"><p class="muted">${md(now.date)}</p>
         ${!t ? '<p style="font-size:1.1rem">本日のお弁当の注文はありません。</p>'
-          : t.pickup_at ? `<div class="success" style="padding:8px"><div class="mark" style="background:var(--pick)">✔</div><h2>受け取り済みです</h2><p>${esc(App.type(t.type_id).name)}<br><span class="muted">${esc(t.pickup_at.slice(11, 16))} にチェックしました</span></p></div>`
+          : t.pickup_at ? `<div class="success" style="padding:8px"><div class="mark" style="background:var(--pick)">✔</div><h2>受け取り済みです</h2><p>${esc(App.type(t.type_id).name)}<br><span class="muted">${esc(t.pickup_at.slice(11, 16))} にチェックしました</span></p><button class="btn" id="unpk" style="margin-top:12px">間違えて押した時は取り消す</button></div>`
           : `<div style="font-size:1.4rem;font-weight:700;color:${App.typeColor(t.type_id).d}">${esc(App.type(t.type_id).name)}</div><p class="muted">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</p>
              <button class="btn pri big" id="pk" style="min-height:84px;font-size:1.3rem">✅ 受け取りました</button><p class="small muted" style="margin-top:10px">お弁当を受け取ったら押してください。</p>`}</div>`;
+      const upk = $('#unpk', el); if (upk) upk.onclick = async () => { if (await App.confirm('受け取りの取り消し', '受け取りチェックを取り消します。', '取り消す', true)) App.run(() => L.unpickup(App.me, t), '受け取りを取り消しました').catch(() => {}); };
       const pk = $('#pk', el); if (pk) pk.onclick = () => { pk.disabled = true; App.run(() => L.pickup(App.me, t), '受け取りを記録しました').catch(() => { pk.disabled = false; }); };
     }, [now.date.slice(0, 7)]));
   };

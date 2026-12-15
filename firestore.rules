@@ -104,6 +104,10 @@ service cloud.firestore {
           (resource.data.date == today() && resource.data.status == 'active' && resource.data.pickup_at == null && request.resource.data.pickup_at != null
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pickup_at', 'pickup_by', 'updated_at', 'log']))
           ||
+          // 間違えて押した受け取りチェックの取り消し（当日だけ）
+          (resource.data.date == today() && resource.data.status == 'active' && resource.data.pickup_at != null && request.resource.data.pickup_at == null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pickup_at', 'pickup_by', 'updated_at', 'log']))
+          ||
           // キャンセルした注文を自分の履歴から消す（表示しないだけ）
           (resource.data.status == 'cancelled' && request.resource.data.hidden == true
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'updated_at']))
