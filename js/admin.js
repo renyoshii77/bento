@@ -14,7 +14,7 @@
     const text = `${md(date)}のお弁当\n` + sites.map(({ s, list }) => `${s.name}：` + line(list).map(({ t, n }) => `${t.name}${n}個`).join('、') + `（計${list.length}個）`).join('\n') + `\n合計${act.length}個`;
     const passed = L.deadlinePassed(date, L.jst(), App.M.settings.deadline_min);
     return `<div class="card phone"><div class="row between"><h2 style="margin:0">📞 業者に伝える数（${md(date)}）</h2>
-        ${passed ? '<span class="chip ok">締切済み・確定</span>' : `<span class="chip warn">${esc(App.M.settings.deadline)}まで変わります</span>`}</div>
+        ${passed ? '<span class="chip ok">締切済み・確定</span>' : `<span class="chip warn">確定前（${esc(String(App.M.settings.deadline).replace(/^0/, ''))}締切）</span>`}</div>
       ${sites.map(({ s, list }) => `<div class="phrow"><div class="phsite">${esc(s.name)}<span>計 <b>${list.length}</b> 個</span></div>
         <div class="phitems">${line(list).map(({ t, n }) => { const c = App.typeColor(t.id); return `<div class="phitem" style="border-color:${c.c};background:${c.l};color:${c.d}"><span>${esc(t.name)}</span><b>${n}</b></div>`; }).join('')}</div></div>`).join('')}
       <div class="row between" style="margin-top:8px"><span>全体の合計 <b style="font-size:1.3rem">${act.length}</b> 個</span><button class="btn sm" data-copy="${esc(text)}">📋 文字でコピー</button></div></div>`;
@@ -198,7 +198,7 @@
       const data = calc(orders); const passed = L.deadlinePassed(date, L.jst(), S.deadline_min);
       el.innerHTML = `${head('発注書')}
         <div class="card"><div class="row"><label class="f" style="margin:0">納品日</label><input type="date" class="input" id="dt" value="${date}" style="width:auto;min-height:42px">
-          ${passed ? '<span class="chip ok">締切済み：この数で発注</span>' : `<span class="chip warn">受付中（${esc(S.deadline)}まで変わります）</span>`}</div></div>
+          ${passed ? '<span class="chip ok">締切済み：この数で発注</span>' : `<span class="chip warn">確定前（${esc(String(S.deadline).replace(/^0/, ''))}締切）</span>`}</div></div>
         ${phoneCard(orders, date)}
         <div class="grid md-g2" style="margin-top:14px">${data.map((d) => `<div class="card" style="margin:0"><h2>届け先：${esc(d.site)}</h2>
           <table class="t"><thead><tr><th>種類</th><th class="n">数量</th><th class="n">金額</th></tr></thead><tbody>${d.items.map((i) => `<tr><td><span class="tdot" style="background:${App.typeColor(i.id).c}"></span>${esc(i.name)}</td><td class="n">${i.qty}</td><td class="n">${yen(i.amount)}</td></tr>`).join('')}</tbody>
