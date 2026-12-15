@@ -143,7 +143,7 @@ const App = {
       </header>
       <div class="shell">
         <nav class="side">${App.NAV.map(link).join('')}${admin ? `<div class="sec">管理メニュー</div>${App.ADMIN_NAV.map(link).join('')}` : ''}
-          <div class="sec">アカウント</div><a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a></nav>
+          <div class="sec">アカウント</div>${Store.mode === 'demo' ? '<a href="./"><span class="ic">🚪</span>テストモードをやめる</a>' : '<a href="?test"><span class="ic">🧪</span>テストモードで試す</a>'}<a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a></nav>
         <main id="main"></main>
       </div>
       <nav class="bottomnav">${App.NAV.map(([p, ic, l]) => `<a href="#${p}" class="${path === p ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('お弁当', '').replace('受け取り確認', '受け取り')}</a>`).join('')}</nav>`;
@@ -187,8 +187,9 @@ const App = {
       App.$('#tR').onclick = () => { Store.reset(); location.reload(); };
       App.$('#tX').onclick = () => { location.href = location.pathname; };
     } else {
-      const f = App.$('#loginForm'); const p = document.createElement('p'); p.className = 'small center'; p.style.margin = '12px 0 0';
-      p.innerHTML = '<a href="?test">🧪 テストで試す（本番に影響なし）</a>'; f.parentNode.appendChild(p);
+      const f = App.$('#loginForm'); const p = document.createElement('div'); p.className = 'card center test';
+      p.innerHTML = '<b>🧪 お試し（テストモード）</b><p class="small" style="margin:4px 0 10px">パスワードなしで中を見られます。本番の注文には影響しません。</p><a class="btn big" href="?test">テストモードで試す</a>';
+      f.parentNode.insertBefore(p, f.nextSibling);
     }
     App.$('#loginForm').onsubmit = async (e) => {
       e.preventDefault();
