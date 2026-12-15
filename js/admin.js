@@ -13,7 +13,7 @@
     const line = (list) => App.M.types.filter((t) => t.active || list.some((o) => o.type_id === t.id)).map((t) => ({ t, n: list.filter((o) => o.type_id === t.id).length }));
     const text = `${md(date)}のお弁当\n` + sites.map(({ s, list }) => `${s.name}：` + line(list).map(({ t, n }) => `${t.name}${n}個`).join('、') + `（計${list.length}個）`).join('\n') + `\n合計${act.length}個`;
     const passed = L.deadlinePassed(date, L.jst(), App.M.settings.deadline_min);
-    return `<div class="card phone"><div class="row between"><h2 style="margin:0">📞 業者に伝える数（${md(date)}）</h2>
+    return `<div class="card phone"><div class="row between"><h2 style="margin:0">業者に伝える数（${md(date)}）</h2>
         ${passed ? '<span class="chip ok">締切済み・確定</span>' : `<span class="chip warn">${esc(App.M.settings.deadline)}まで変わります</span>`}</div>
       ${sites.map(({ s, list }) => `<div class="phrow"><div class="phsite">${esc(s.name)}<span>計 <b>${list.length}</b> 個</span></div>
         <div class="phitems">${line(list).map(({ t, n }) => { const c = App.typeColor(t.id); return `<div class="phitem" style="border-color:${c.c};background:${c.l};color:${c.d}"><span>${esc(t.name)}</span><b>${n}</b></div>`; }).join('')}</div></div>`).join('')}

@@ -184,59 +184,85 @@ table.t td.n,table.t th.n{text-align:right}
 .today-big .tname{font-size:1.6rem;font-weight:800;color:var(--tcd,var(--ink));line-height:1.3}
 details.site{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:10px}details.site summary{cursor:pointer;font-weight:700;list-style:none}details.site summary::-webkit-details-marker{display:none}details.site summary::before{content:'▶ ';font-size:.75rem}details.site[open] summary::before{content:'▼ '}
 
-/* ===== デザイン（かっこよく） ===== */
-:root{--bg:#eef2f0;--ink:#0f1f1a;--sub:#5b6a65;--line:#e1e7e4;--pri:#0f6b4f;--pri-d:#0a4d39;--pri-l:#e2f1ea;--r:18px;
-  --sh:0 1px 2px rgba(10,40,30,.05),0 10px 30px -12px rgba(10,40,30,.22);--grad:linear-gradient(135deg,#0b3d2e 0%,#0f6b4f 60%,#1a8a66 100%)}
-html,body{background:radial-gradient(1200px 400px at 50% -200px,#d7ebe2 0%,var(--bg) 70%) fixed,var(--bg);letter-spacing:.01em}
-h1{font-size:1.55rem;font-weight:800;letter-spacing:.02em}
-h2{font-weight:800}
-.topbar{background:var(--grad);box-shadow:0 6px 20px -10px rgba(11,61,46,.7);padding:10px 14px}
-.topbar .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.04em}
-.topbar .bi{width:34px;height:34px;border-radius:9px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-.iconbtn{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);border-radius:12px;font-weight:700}
-.card{border:0;border-radius:var(--r);box-shadow:var(--sh);padding:18px}
-.card+.card{margin-top:16px}
-.stat{border:0;border-radius:16px;background:#f6f9f7;box-shadow:inset 0 0 0 1px #e6ece9}
-.stat.pri{background:var(--grad);box-shadow:0 8px 20px -10px rgba(15,107,79,.8)}
-.btn{border-radius:14px;border-color:#dde5e1;font-weight:700;transition:transform .08s,box-shadow .15s,background .15s}
-.btn:active{transform:scale(.98)}
-.btn.pri{background:var(--grad);border:0;box-shadow:0 8px 18px -8px rgba(15,107,79,.75)}
-.btn.pri:hover{background:var(--grad);filter:brightness(1.06)}
-.btn.big{min-height:62px;border-radius:16px;font-size:1.15rem;letter-spacing:.04em}
-.seg{border:0;border-radius:14px;background:#eaf0ed;padding:4px;gap:4px}
-.seg button{border-radius:11px}
-.seg button.on{background:#fff;color:var(--pri-d);box-shadow:0 2px 8px -2px rgba(10,40,30,.25)}
-.step .sn{background:var(--grad);box-shadow:0 4px 10px -4px rgba(15,107,79,.8)}
-.typesel button{border-radius:14px}
-.day{border-radius:12px;border-color:#e3e9e6}
-.day.today{box-shadow:0 0 0 2px var(--pri) inset}
-.day.ordered{box-shadow:0 6px 14px -8px var(--tc,rgba(0,0,0,.5))}
-.alert{border-radius:14px}
-.alert.info{background:#e7f2ee;color:#0d4a37}
-.bottomnav{background:rgba(255,255,255,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid rgba(15,31,26,.06);box-shadow:0 -8px 24px -16px rgba(10,40,30,.4)}
-.bottomnav a{position:relative}
-.bottomnav a.on{color:var(--pri-d)}
-.bottomnav a.on .ic{background:var(--pri-l);border-radius:999px;padding:4px 16px;margin-bottom:1px}
-.orderbar{background:rgba(15,31,26,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:20px;box-shadow:0 16px 30px -12px rgba(0,0,0,.6)}
-/* 業者に伝える数：黒いパネルで目立たせる */
-.card.phone{border:0;background:linear-gradient(160deg,#0c2a21 0%,#123f31 100%);color:#fff;box-shadow:0 16px 34px -16px rgba(8,40,30,.9)}
-.card.phone h2,.card.phone .phsite{color:#fff}
-.card.phone .phsite span{color:#cfe3da}
-.card.phone .phitem{box-shadow:0 6px 14px -8px rgba(0,0,0,.6)}
-.card.phone .btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)}
-.card.phone .chip.ok{background:#1f8a5e;color:#fff;border-color:#1f8a5e}
-/* 今日のお弁当 */
-.today-big{border:0;background:linear-gradient(150deg,var(--tcl,#fff) 0%,#fff 70%);box-shadow:0 0 0 2px var(--tc,var(--pri)) inset,var(--sh)}
-.today-big .tname{font-size:1.9rem}
-/* ログイン画面 */
-.login{margin:5vh auto}
-.login .logo .mk{width:96px;height:96px;border-radius:24px;display:block;margin:0 auto 14px;background:#fff;box-shadow:0 14px 30px -12px rgba(10,60,45,.55)}
-.login .logo h1{font-size:1.6rem}
-details.site{border:0;background:#f6f9f7;box-shadow:inset 0 0 0 1px #e6ece9;border-radius:14px}
-.modal{border-radius:22px 22px 0 0}
-@media(min-width:700px){.modal{border-radius:22px}}
-.topbar .brand{min-width:0}
+/* ===== デザイン：弁当屋の「のれん」と「はんこ」 ===== */
+:root{
+  --sasa:#24583a;      /* 笹の緑（ブランド） */
+  --sasa-d:#173c27;
+  --sumi:#1c211d;      /* 墨 */
+  --tama:#f2b705;      /* 卵焼きの黄色（注文ボタン・今いる場所） */
+  --shu:#c62f22;       /* 朱（はんこ） */
+  --bg:#f3f5f0;--card:#fff;--ink:#1c211d;--sub:#5e665f;--line:#e2e6df;
+  --pri:#24583a;--pri-d:#173c27;--pri-l:#e6efe7;--r:14px;--sh:0 1px 0 rgba(28,33,29,.06);
+  --maru:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;
+}
+html,body{background:var(--bg)}
+h1,h2,h3,.btn,.stat .v,.phitem b,.day .dn,.tname,.ym,.step,.topbar .brand,.seg button,.typesel button{font-family:var(--maru)}
+h1{font-size:1.6rem;font-weight:700;letter-spacing:.03em}
+h2{font-weight:700}
+/* のれん：上の帯の下に切れ目 */
+.topbar{background:var(--sasa);padding:10px 14px 18px;box-shadow:none}
+.topbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:10px;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 3px),var(--bg) calc(25% - 3px) 25%);pointer-events:none}
+.topbar .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.06em;min-width:0}
+.topbar .bi{width:34px;height:34px;border-radius:9px;background:#fff}
 .topbar .who{display:flex;align-items:center;gap:6px;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
-.topbar .adm{font-size:.68rem;font-weight:800;background:#fff;color:var(--pri-d);border-radius:999px;padding:1px 8px;flex:none}
-@media(max-width:420px){.topbar .brand{font-size:0;gap:0}.topbar .brand .bi{font-size:1rem}}
-.testbar a{white-space:nowrap}
+.topbar .adm{font-size:.7rem;font-weight:700;background:var(--tama);color:var(--sumi);border-radius:4px;padding:1px 6px;flex:none}
+@media(max-width:420px){.topbar .brand{font-size:0;gap:0}}
+.iconbtn{background:transparent;border:1.5px solid rgba(255,255,255,.55);border-radius:10px;font-weight:700}
+/* 面：影は使わず、細い線で区切る */
+.card{border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:18px}
+.card+.card{margin-top:14px}
+.stat{border:1px solid var(--line);border-radius:12px;background:#fff}
+.stat.pri{background:var(--sasa);border-color:var(--sasa)}
+.btn{border-radius:12px;border:1.5px solid #cfd6cc;font-weight:700}
+.btn.pri{background:var(--sasa);border-color:var(--sasa)}
+.btn.pri:hover{background:var(--sasa-d)}
+.btn.big{min-height:60px;font-size:1.15rem;letter-spacing:.05em}
+.seg{border:1.5px solid #cfd6cc;border-radius:12px;background:#fff;padding:3px;gap:3px}
+.seg button{border-radius:9px}.seg button.on{background:var(--sumi);color:#fff}
+.step{font-size:1.05rem}
+.step .sn{background:var(--sumi);color:var(--tama);font-family:var(--maru)}
+.typesel button{border-radius:12px}
+.day{border-radius:10px}
+.day.today{box-shadow:0 0 0 2px var(--sumi) inset}
+.alert{border-radius:12px}
+.alert.info{background:var(--pri-l);color:var(--sasa-d)}
+details.site{border:1px solid var(--line);border-radius:12px;background:#fafbf8}
+/* 下のメニュー：墨色、今いる場所は卵焼きの黄色 */
+.bottomnav{background:var(--sumi);border-top:0}
+.bottomnav a{color:#a9b2aa;font-family:var(--maru);font-weight:500}
+.bottomnav a .ic{display:flex}
+.bottomnav a .ic svg{width:26px;height:26px}
+.bottomnav a.on{color:var(--tama);font-weight:700}
+.bottomnav a.on::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3px;border-radius:0 0 3px 3px;background:var(--tama)}
+.bottomnav a{position:relative}
+.orderbar{background:var(--sumi);border-radius:16px}
+.orderbar .btn.pri{background:var(--tama);border-color:var(--tama);color:var(--sumi)}
+/* 今日のお弁当：漆の弁当箱 */
+.today-big{border:4px solid var(--sumi);border-radius:18px;background:#fff;padding:0;overflow:hidden;box-shadow:none}
+.today-big>.tb-head{background:var(--sumi);color:#fff;padding:10px 16px}
+.today-big>.tb-head h2{color:#fff}
+.today-big>.tb-head .chip{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+.today-big>:not(.tb-head){margin-left:16px;margin-right:16px}
+.today-big>:last-child{margin-bottom:16px}
+.today-big .tname{font-size:2rem;font-weight:700;color:var(--tcd,var(--ink));border-left:8px solid var(--tc,var(--sasa));padding-left:12px;margin-top:14px!important}
+/* 業者に伝える数：伝票 */
+.card.phone{border:0;border-top:8px solid var(--tama);background:#fff;border-radius:6px 6px 14px 14px;box-shadow:0 0 0 1px var(--line)}
+.card.phone h2{font-size:1.2rem}
+.phitem{border-radius:10px}
+.phitem b{font-size:2.3rem}
+/* はんこ */
+.stamp{display:inline-flex;align-items:center;justify-content:center;width:76px;height:76px;border:4px solid var(--shu);border-radius:50%;color:var(--shu);
+  font-family:var(--maru);font-weight:700;font-size:1.25rem;line-height:1.05;text-align:center;transform:rotate(-12deg);flex:none;flex-direction:column;white-space:nowrap;
+  box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px rgba(198,47,34,.35);animation:stampin .35s cubic-bezier(.2,1.6,.4,1)}
+.stamp small{display:block;font-size:.62rem;font-weight:500}
+@keyframes stampin{from{transform:rotate(-12deg) scale(1.8);opacity:0}to{transform:rotate(-12deg) scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.stamp{animation:none}}
+/* ログイン */
+.login{margin:4vh auto}
+.login .logo .mk{width:92px;height:92px;border-radius:22px;display:block;margin:0 auto 12px;background:#fff;border:3px solid var(--sumi)}
+.login .logo h1{font-size:1.7rem}
+.testbar{background:#6b3fc4}.testbar a{white-space:nowrap}
+.modal{border-radius:20px 20px 0 0}
+@media(min-width:700px){.modal{border-radius:20px}}
+:focus-visible{outline:3px solid var(--tama);outline-offset:2px}
