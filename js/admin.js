@@ -347,7 +347,7 @@
       <div class="field" ${e ? '' : 'hidden'}><label class="f">部署</label><select class="input" id="dp"><option value="">（未設定）</option>${App.M.depts.filter((d) => d.active || (e && d.id === e.dept_id)).map((d) => `<option value="${d.id}" ${e && e.dept_id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
       <div class="field" ${e ? '' : 'hidden'}><label class="f">いつもの届け先 *</label><select class="input" id="st">${siteOpts(e ? e.site_id : activeSites()[0].id)}</select></div>
       <div class="field"><label class="f">権限</label><select class="input" id="rl"><option value="user">一般</option><option value="admin" ${e && e.role === 'admin' ? 'selected' : ''}>管理者</option></select>
-        <label class="check" style="margin-top:8px"><input type="checkbox" id="mned" ${e && e.menu_editor ? 'checked' : ''}> メニュー表の登録ができる（メニュー担当）</label></div></div>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="mned" ${e && e.menu_editor ? 'checked' : ''}> メニュー担当（メニュー表を貼れる）</label></div></div>
       <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok">${e ? '保存' : '登録する'}</button></div>`, {
       wide: true,
       onOpen: (m, close) => {
