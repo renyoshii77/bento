@@ -261,13 +261,11 @@
       const [orders, em] = await Promise.all([Store.ordersRange(start, end), empMap()]);
       const types = App.M.types;
       const keyOf = { employee: (o) => o.emp, department: (o) => (em.get(o.emp) || {}).dept_id || '', site: (o) => o.site_id }[group];
-      const map = new Map();
       const inDept = (o) => !fdept || ((em.get(o.emp) || {}).dept_id || '-') === fdept;
-      for (const o of orders.filter(inDept)) { const k = keyOf(o); if (!map.has(k)) map.set(k, []); map.get(k).push(o); }
-      const rows = [...map.entries()].map(([k, list]) => {
-        const act = list.filter((o) => o.status === 'active'); const e = em.get(k) || {};
+      const rows = L.summarize(orders.filter(inDept), keyOf, types.map((t) => t.id), today).map((r) => {
+        const k = r.key; const e = em.get(k) || {};
         const label = group === 'employee' ? [k, e.name || k, App.dept(e.dept_id)] : group === 'department' ? [App.dept(k) || '（未設定）'] : [App.site(k)];
-        return { label, by: types.map((t) => act.filter((o) => o.type_id === t.id).length), total: act.length, amount: act.reduce((s, o) => s + o.price, 0), cancelled: list.length - act.length, unpicked: act.filter((o) => !o.pickup_at && o.date < today).length };
+        return { ...r, label };
       }).sort((a, b) => String(a.label[0]).localeCompare(String(b.label[0])));
       const lead = { employee: ['社員番号', '氏名', '部署'], department: ['部署'], site: ['届け先'] }[group];
       const H = [...lead, '利用金額（控除額）', '合計回数', ...types.map((t) => `${t.name}回数`), 'キャンセル件数', '未受け取り件数'];

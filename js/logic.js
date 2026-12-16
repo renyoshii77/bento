@@ -69,6 +69,15 @@ const L = {
     return String(s || '').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[đĐ]/g, 'd').toLowerCase()
       .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\s　・･.,，、'’\-‐=＝]/g, '');
   },
+  // 集計（月別集計・日別などで共通）：keyOf で分けて、種類別回数・回数・金額・キャンセル・未受け取りを数える
+  summarize(orders, keyOf, typeIds, today) {
+    const map = new Map();
+    for (const o of orders) { const k = keyOf(o); if (!map.has(k)) map.set(k, []); map.get(k).push(o); }
+    return [...map.entries()].map(([key, list]) => {
+      const act = list.filter((o) => o.status === 'active');
+      return { key, by: typeIds.map((t) => act.filter((o) => o.type_id === t).length), total: act.length, amount: act.reduce((s, o) => s + o.price, 0), cancelled: list.length - act.length, unpicked: act.filter((o) => !o.pickup_at && o.date < today).length };
+    });
+  },
   // from〜to に含まれる「YYYY-MM」の一覧
   monthsBetween(from, to) { const out = []; let m = from.slice(0, 7); while (m <= to.slice(0, 7)) { out.push(m); const [y, mm] = m.split('-').map(Number); m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, '0')}`; } return out; },
   async placeOrders(me, { emp, site_id, items, adminOverride }) {

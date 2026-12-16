@@ -1,0 +1,1 @@
+{ "name": "bento-qa", "private": true, "dependencies": { "firebase": "10.14.1" } }

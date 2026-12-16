@@ -1,0 +1,32 @@
+name: QA (test database only)
+# 本番には一切つながない。GitHubの実行環境に毎回まっさらなテスト用データベース（Firebaseエミュレーター）を立てて検証する
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Install
+        run: cd tests/qa && npm install --no-audit --no-fund
+      - name: Unit test (store)
+        run: node tests/store-firebase-test.js
+      - name: Run QA against emulators
+        run: npx -y firebase-tools@13 emulators:exec --only firestore,auth --project demo-bento "node --max-old-space-size=6000 tests/qa/run.js" 2>&1 | tee qa-log.txt
+      - name: Extract result
+        if: always()
+        run: sed -n '/QA_RESULT_JSON_BEGIN/,/QA_RESULT_JSON_END/p' qa-log.txt | sed '1d;$d' > qa-result.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-result
+          path: |
+            qa-result.json
+            qa-log.txt

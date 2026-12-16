@@ -21,8 +21,10 @@ window.Store = (() => {
     mode: 'firebase',
     async init() {
       if (!window.FIREBASE_CONFIG || !window.FIREBASE_CONFIG.apiKey) throw L.err('js/config.js に Firebase の設定が入っていません（導入方法を参照）');
-      firebase.initializeApp(window.FIREBASE_CONFIG);
-      auth = firebase.auth(); db = firebase.firestore();
+      // テストでは名前付きで複数の利用者を同時に動かし、テスト用データベース（エミュレーター）につなぐ
+      const app = window.FIREBASE_APP_NAME ? firebase.initializeApp(window.FIREBASE_CONFIG, window.FIREBASE_APP_NAME) : firebase.initializeApp(window.FIREBASE_CONFIG);
+      auth = app.auth(); db = app.firestore();
+      if (window.FIREBASE_EMULATOR) { auth.useEmulator(`http://${window.FIREBASE_EMULATOR}:9099`, { disableWarnings: true }); db.useEmulator(window.FIREBASE_EMULATOR, 8080); }
       // ログインはアプリ（タブ）を閉じるまで。次に開いた時は必ずパスワードを聞く
       try { await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); } catch (_) {}
       try { await db.enablePersistence({ synchronizeTabs: true }); } catch (_) {} // 2回目以降はスマホに残したデータですぐ表示
