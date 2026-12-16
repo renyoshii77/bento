@@ -1,6 +1,6 @@
 // テスト用の共通部品：本物の js/logic.js と js/store-firebase.js を、利用者ごとに別々に動かす
 const fs = require('fs'); const path = require('path');
-const firebase = require('firebase/compat/app'); require('firebase/compat/auth'); require('firebase/compat/firestore');
+const firebase = require('firebase/compat/app'); require('firebase/compat/auth'); require('firebase/compat/firestore'); firebase.firestore.setLogLevel('silent');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = { logic: fs.readFileSync(path.join(ROOT, 'js/logic.js'), 'utf8'), store: fs.readFileSync(path.join(ROOT, 'js/store-firebase.js'), 'utf8') };
 const CONFIG = { apiKey: 'demo-key', authDomain: 'demo-bento.firebaseapp.com', projectId: 'demo-bento' };
@@ -18,6 +18,7 @@ async function client({ DateClass } = {}) {
   c.waiters = [];
   c.Store.onUser((me, err) => { c.me = me; c.err = err; const w = c.waiters; c.waiters = []; w.forEach((f) => f(me)); });
   c.waitUser = (ms = 15000) => new Promise((res) => { const t = setTimeout(() => res(c.me), ms); c.waiters.push((m) => { clearTimeout(t); res(m); }); });
+  await c.waitUser(5000); // 起動直後の「未ログイン」の通知を先に受け取っておく
   c.login = async (no, pw) => { const w = c.waitUser(); await c.Store.login(no, pw); return w; };
   c.close = async () => { try { await c.app.delete(); } catch (_) {} };
   return c;
