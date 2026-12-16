@@ -19,7 +19,7 @@ jobs:
       - name: Unit test (store)
         run: node tests/store-firebase-test.js
       - name: Run QA against emulators
-        run: npx -y firebase-tools@13 emulators:exec --only firestore,auth --project demo-bento "node --max-old-space-size=6000 tests/qa/run.js" 2>&1 | tee qa-log.txt
+        run: set -o pipefail; npx -y firebase-tools@13 emulators:exec --only firestore,auth --project demo-bento "node --max-old-space-size=6000 tests/qa/run.js" 2>&1 | tee qa-log.txt
       - name: Extract result
         if: always()
         run: sed -n '/QA_RESULT_JSON_BEGIN/,/QA_RESULT_JSON_END/p' qa-log.txt | sed '1d;$d' > qa-result.json || true
