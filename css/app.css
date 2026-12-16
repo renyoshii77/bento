@@ -259,3 +259,7 @@ details.site{border:0;background:#f6f9f7;box-shadow:inset 0 0 0 1px #e6ece9;bord
 .t td.wrap{white-space:normal;min-width:10em}
 /* PCの左メニュー：1行で */
 @media(min-width:900px){.side{width:250px}.side a{white-space:nowrap}.side a span:last-child{overflow:hidden;text-overflow:ellipsis}}
+
+/* 月別集計：スマホは名前と金額のリスト、PCは表 */
+.mlist{display:none}
+@media(max-width:699px){.mlist{display:block}.mtable{display:none}}

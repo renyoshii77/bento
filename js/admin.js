@@ -237,10 +237,16 @@
       const H = [...lead, ...types.map((t) => `${t.name}回数`), '合計回数', '利用金額（控除額）', 'キャンセル件数', '未受け取り件数'];
       const R = rows.map((r) => [...r.label, ...r.by, r.total, r.amount, r.cancelled, r.unpicked]);
       el.innerHTML = `${head('月別集計（給与控除）')}
-        <div class="card"><div class="row between"><div class="row"><button class="btn sm" id="pv">‹</button><b style="font-size:1.05rem">${esc(L.periodLabel(ym, cd()))}</b><button class="btn sm" id="nx">›</button></div>
+        <div class="card"><div class="row between"><div class="row" style="flex-wrap:nowrap"><button class="btn sm" id="pv">‹</button><div class="center" style="min-width:0"><b style="font-size:1.1rem">${Number(ym.slice(5))}月分</b><div class="small muted nowrap">${md(start)}〜${md(end)}</div></div><button class="btn sm" id="nx">›</button></div>
           <div class="row"><button class="btn sm" id="xc">CSV出力</button><button class="btn sm pri" id="xx">Excel出力</button></div></div>
           <div class="pill-tabs" style="margin-top:10px">${[['employee', '従業員別'], ['department', '部署別'], ['site', '届け先別']].map(([k, l]) => `<button data-g="${k}" class="${k === group ? 'on' : ''}">${l}</button>`).join('')}</div>
-          <div class="tablewrap"><table class="t"><thead><tr>${H.map((h, i) => `<th class="${i >= lead.length ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
+          <div class="grid g3 msum" style="margin-top:12px"><div class="stat"><div class="k">人数</div><div class="v">${rows.filter((r) => r.total).length}<small>人</small></div></div>
+            <div class="stat"><div class="k">注文</div><div class="v">${rows.reduce((t, r) => t + r.total, 0)}<small>個</small></div></div>
+            <div class="stat pri"><div class="k">合計金額</div><div class="v" style="font-size:1.15rem">${yen(rows.reduce((t, r) => t + r.amount, 0))}</div></div></div>
+          <div class="list mlist">${rows.length ? rows.map((r) => `<div class="it"><div class="grow" style="min-width:0"><div class="one"><b>${esc(group === 'employee' ? r.label[1] : r.label[0])}</b>${group === 'employee' ? `<span class="muted small">　${esc(r.label[0])}・${esc(r.label[2] || '')}</span>` : ''}</div>
+            <div class="small muted">${types.map((t, i) => `<span class="nowrap"><span class="tdot" style="display:inline-block;width:8px;height:8px;background:${App.typeColor(t.id).c}"></span> ${esc(t.name)} ${r.by[i]}</span>`).join('　')}${r.cancelled ? `　<span class="nowrap">キャンセル ${r.cancelled}</span>` : ''}</div></div>
+            <div style="text-align:right;flex:none"><b style="font-size:1.15rem">${yen(r.amount)}</b><div class="small muted">${r.total}回</div></div></div>`).join('') : '<p class="muted">データがありません</p>'}</div>
+          <div class="tablewrap mtable"><table class="t"><thead><tr>${H.map((h, i) => `<th class="${i >= lead.length ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
           ${R.map((r) => `<tr>${r.map((v, i) => `<td class="${i >= lead.length ? 'n' : ''}">${i === lead.length + types.length + 1 ? yen(v) : esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${H.length}" class="muted center">データがありません</td></tr>`}</tbody></table></div>
           <p class="small muted">${end >= today ? `<b>集計中</b>（締め日 ${md(end)} まで変わります）。` : '<b>締め済み</b>の期間です。'}締め日は「設定」で変更できます。受け取らなかった分も利用金額に含みます（請求しない場合は日別一覧で取消してください）。</p></div>`;
       $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
