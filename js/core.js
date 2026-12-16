@@ -146,7 +146,7 @@ const App = {
       </header>
       <div class="shell">
         <nav class="side">${App.NAV.map(link).join('')}${admin ? `<div class="sec">管理メニュー</div>${App.ADMIN_NAV.map(link).join('')}` : u.menu_editor ? `<div class="sec">担当</div>${link(['/admin/menus', '🖼️', 'メニュー表登録'])}` : ''}
-          <div class="sec">アカウント</div>${Store.mode === 'demo' ? '<a href="./"><span class="ic">🚪</span>テストモードをやめる</a>' : '<a href="?test"><span class="ic">🧪</span>テストモードで試す</a>'}<a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a></nav>
+          <div class="sec">アカウント</div>${Store.mode === 'demo' ? '<a href="./"><span class="ic">🚪</span>テストモードをやめる</a>' : ''}<a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a></nav>
         <main id="main"></main>
       </div>
       <nav class="bottomnav">${App.BOTTOM.map(([p, ic, l]) => `<a href="#${p}" class="${(({ '/history': '/mypage', '/profile': '/mypage', '/password': '/mypage', '/pickup': '/home' })[path] || path) === p ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('お弁当', '').replace('受け取り確認', '受け取り')}</a>`).join('')}</nav>`;
@@ -193,11 +193,7 @@ const App = {
       App.$('#tA').onclick = () => go('A0001', 'admin1234'); App.$('#tU').onclick = () => go('E0001', 'user1234');
       App.$('#tR').onclick = () => { Store.reset(); location.reload(); };
       App.$('#tX').onclick = () => { location.href = location.pathname; };
-    } else {
-      const f = App.$('#loginForm'); const p = document.createElement('div'); p.className = 'card center test';
-      p.innerHTML = '<b>🧪 お試し（テストモード）</b><p class="small" style="margin:4px 0 10px">パスワードなしで中を見られます。本番の注文には影響しません。</p><a class="btn big" href="?test">テストモードで試す</a>';
-      f.parentNode.insertBefore(p, f.nextSibling);
-    }
+    } // テストモードの入口は画面に出さない（動作確認用に ?test を付けた時だけ使える）
     App.$('#loginForm').onsubmit = async (e) => {
       e.preventDefault();
       const err = App.$('#lerr'); err.classList.add('hidden');
