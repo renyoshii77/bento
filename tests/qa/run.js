@@ -111,7 +111,7 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
   });
   await T('注文', '夜勤で注文すると夜勤の印が付く', async () => { await U.L.placeOrders(U.me, { emp: '0001', site_id: '1', items: [{ date: futureDays[30], type_id: '1', shift: 'night' }] }); const o = (await U.Store.ordersOfEmp('0001')).find((x) => x.date === futureDays[30]); return expect(o && o.shift === 'night'); });
   await T('注文', '価格を変えても過去の注文の金額は変わらない', async () => {
-    await A.Store.setPrice('1', 500); A.ctx.Store.master(true);
+    await A.Store.setPrice('1', 500); A.Store.master(true);
     const old = (await U.Store.ordersOfEmp('0001')).find((x) => x.id === o1.id);
     const c = await client(); await c.login('0012', '1012'); await c.L.placeOrders(c.me, { emp: '0012', site_id: '1', items: [{ date: futureDays[3], type_id: '1' }] });
     const nw = (await c.Store.ordersOfEmp('0012')).find((x) => x.date === futureDays[3]);
@@ -147,14 +147,14 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
   if (serverCanTest) {
     const S1 = await client(); await S1.login('0030', '1030');
     await A.Store.saveSettings({ deadline_min: nowJst().min + 2 });
-    await T('締切', 'サーバー：締切前なら当日分を注文できる', async () => { await S1.ctx.Store.master(true); await S1.L.placeOrders(S1.me, { emp: '0030', site_id: '1', items: [{ date: today, type_id: '1' }] }); return true; });
+    await T('締切', 'サーバー：締切前なら当日分を注文できる', async () => { await S1.Store.master(true); await S1.L.placeOrders(S1.me, { emp: '0030', site_id: '1', items: [{ date: today, type_id: '1' }] }); return true; });
     await A.Store.saveSettings({ deadline_min: nowJst().min - 1 });
     const so = (await S1.Store.ordersOfEmp('0030')).find((x) => x.date === today);
-    await T('締切', 'サーバー：締切後は（スマホの時計をずらしても）当日分を注文できない', async () => { const c = await client({ DateClass: fixedDate(`${today}T00:00:00+09:00`) }); await c.login('0031', '1031'); await c.ctx.Store.master(true); const r = await throws(c.L.placeOrders(c.me, { emp: '0031', site_id: '1', items: [{ date: today, type_id: '1' }] })); const none = !(await c.Store.ordersOfEmp('0031')).some((x) => x.date === today); await c.close(); return expect(r && none, `画面は締切前のつもり→サーバーが拒否:${r} 保存なし:${none}`); });
+    await T('締切', 'サーバー：締切後は（スマホの時計をずらしても）当日分を注文できない', async () => { const c = await client({ DateClass: fixedDate(`${today}T00:00:00+09:00`) }); await c.login('0031', '1031'); await c.Store.master(true); const r = await throws(c.L.placeOrders(c.me, { emp: '0031', site_id: '1', items: [{ date: today, type_id: '1' }] })); const none = !(await c.Store.ordersOfEmp('0031')).some((x) => x.date === today); await c.close(); return expect(r && none, `画面は締切前のつもり→サーバーが拒否:${r} 保存なし:${none}`); });
     await T('締切', 'サーバー：締切後はキャンセル・変更できない', async () => { const st = await denied(S1.db.doc('orders/' + so.id).update({ status: 'cancelled', cancelled_at: 'x', updated_at: 'x' })); const ch = await denied(S1.db.doc('orders/' + so.id).update({ type_id: '2', price: 380 })); return expect(st && ch); });
-    await T('締切', 'サーバー：締切直前に開いた画面で締切後に確定しても通らない', async () => { const c = await client(); await c.login('0032', '1032'); await c.ctx.Store.master(true); c.ctx.Store.master = async () => ({ ...(await A.Store.master(true)), settings: { ...(await A.Store.master(true)).settings, deadline_min: 1439 } }); const r = await throws(c.L.placeOrders(c.me, { emp: '0032', site_id: '1', items: [{ date: today, type_id: '1' }] })); await c.close(); return expect(r); });
+    await T('締切', 'サーバー：締切直前に開いた画面で締切後に確定しても通らない', async () => { const c = await client(); await c.login('0032', '1032'); await c.Store.master(true); c.Store.master = async () => ({ ...(await A.Store.master(true)), settings: { ...(await A.Store.master(true)).settings, deadline_min: 1439 } }); const r = await throws(c.L.placeOrders(c.me, { emp: '0032', site_id: '1', items: [{ date: today, type_id: '1' }] })); await c.close(); return expect(r); });
     await T('締切', '管理者は締切後でも追加・変更できる（例外対応）', async () => { await A.L.placeOrders(A.me, { emp: '0033', site_id: '1', items: [{ date: today, type_id: '3' }], adminOverride: true }); const o = (await A.Store.ordersRange(today, today)).find((x) => x.emp === '0033'); await A.L.changeOrder(A.me, o, { type_id: '1' }); return true; });
-    await T('締切', 'サーバー：日勤が締切後でも夜勤なら注文できる', async () => { await A.Store.saveSettings({ night_deadline_min: nowJst().min + 2 }); const c = await client(); await c.login('0034', '1034'); await c.ctx.Store.master(true); await c.L.placeOrders(c.me, { emp: '0034', site_id: '1', items: [{ date: today, type_id: '1', shift: 'night' }] }); const r = await denied(c.db.doc(`orders/0034_${today}`).update({ shift: 'day' })); await c.close(); return expect(r, '夜勤は注文できた・日勤への切り替えは拒否:' + r); });
+    await T('締切', 'サーバー：日勤が締切後でも夜勤なら注文できる', async () => { await A.Store.saveSettings({ night_deadline_min: nowJst().min + 2 }); const c = await client(); await c.login('0034', '1034'); await c.Store.master(true); await c.L.placeOrders(c.me, { emp: '0034', site_id: '1', items: [{ date: today, type_id: '1', shift: 'night' }] }); const r = await denied(c.db.doc(`orders/0034_${today}`).update({ shift: 'day' })); await c.close(); return expect(r, '夜勤は注文できた・日勤への切り替えは拒否:' + r); });
     // 締切直前に大勢が同時にキャンセル
     await A.Store.saveSettings({ deadline_min: nowJst().min + 2, night_deadline_min: 1439 });
     const crowd = []; for (let i = 40; i < 90; i++) { const c = await client(); await c.login(pad(i), String(1000 + i)); crowd.push(c); }

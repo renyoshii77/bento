@@ -1,5 +1,5 @@
 // テスト用の共通部品：本物の js/logic.js と js/store-firebase.js を、利用者ごとに別々に動かす
-const vm = require('vm'); const fs = require('fs'); const path = require('path');
+const fs = require('fs'); const path = require('path');
 const firebase = require('firebase/compat/app'); require('firebase/compat/auth'); require('firebase/compat/firestore');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = { logic: fs.readFileSync(path.join(ROOT, 'js/logic.js'), 'utf8'), store: fs.readFileSync(path.join(ROOT, 'js/store-firebase.js'), 'utf8') };
@@ -7,11 +7,11 @@ const CONFIG = { apiKey: 'demo-key', authDomain: 'demo-bento.firebaseapp.com', p
 let seq = 0;
 async function client({ DateClass } = {}) {
   const name = 'c' + (++seq);
-  const ctx = { console, Intl, Math, JSON, Promise, Map, Set, Number, String, Object, Array, Error, Uint8Array, Uint32Array, setTimeout, clearTimeout,
-    crypto: require('crypto').webcrypto, atob: (s) => Buffer.from(s, 'base64').toString('binary'), Blob, firebase, Date: DateClass || Date };
-  ctx.window = ctx; ctx.FIREBASE_CONFIG = CONFIG; ctx.FIREBASE_APP_NAME = name; ctx.FIREBASE_EMULATOR = '127.0.0.1';
-  vm.createContext(ctx); vm.runInContext(SRC.logic, ctx); vm.runInContext(SRC.store, ctx);
-  const c = { name, ctx, L: vm.runInContext('L', ctx), Store: ctx.Store, me: null };
+  // 同じJavaScript環境の中で、利用者ごとに別々のアプリを作る（Firestoreが別環境のオブジェクトを受け付けないため）
+  const win = { FIREBASE_CONFIG: CONFIG, FIREBASE_APP_NAME: name, FIREBASE_EMULATOR: '127.0.0.1' };
+  const make = new Function('window', 'firebase', 'Date', '"use strict"; let Store;\n' + SRC.logic + '\n' + SRC.store + '\n;Store = window.Store; return { L, Store };');
+  const got = make(win, firebase, DateClass || Date);
+  const c = { name, ctx: win, L: got.L, Store: got.Store, me: null };
   await c.Store.init();
   c.app = firebase.app(name); c.db = c.app.firestore(); c.auth = c.app.auth();
   // ログイン状態の変化を待てるようにする
