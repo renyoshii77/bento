@@ -215,7 +215,7 @@ window.Store = (() => {
         for (let i = 0; i < todo.length; i += 200) {
           const b = db.batch();
           todo.slice(i, i + 200).forEach((x) => {
-            b.set(db.doc('employees/' + x.emp_no), { emp_no: x.emp_no, name: x.name, alias: x.alias || '', name_key: nameKey(x.name), alias_key: nameKey(x.alias || ''), role: x.role, dept_id: null, site_id: (mc && mc.sites[0] && mc.sites[0].id) || '1', needs_profile: true, active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
+            b.set(db.doc('employees/' + x.emp_no), { emp_no: x.emp_no, name: x.name, alias: x.alias || '', name_key: nameKey(x.name), alias_key: nameKey(x.alias || ''), role: x.role, dept_id: x.dept_id || null, site_id: (mc && mc.sites[0] && mc.sites[0].id) || '1', needs_profile: true, active: true, pending: true, must_change: false, uid: null, created_at: now, updated_at: now });
             b.set(db.doc('login/' + x.emp_no), { pending: true }); n++;
           });
           await b.commit();

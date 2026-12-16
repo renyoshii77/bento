@@ -64,7 +64,7 @@ window.Store = (() => {
       D.pw[e.emp_no] = h(pw); e.pending = false; if (prof.site_id) Object.assign(e, { dept_id: prof.dept_id || null, site_id: prof.site_id, needs_profile: false }); save();
       return this.login(e.emp_no, pw);
     },
-    async createEmployees(list) { let n = 0; const now = L.jst().datetime; for (const x of list) { if (D.employees[x.emp_no]) continue; D.employees[x.emp_no] = { emp_no: x.emp_no, name: x.name, role: x.role, dept_id: null, site_id: '1', needs_profile: true, active: true, pending: true, must_change: false, created_at: now, updated_at: now }; n++; } save(); return { added: n, skipped: list.length - n }; },
+    async createEmployees(list) { let n = 0; const now = L.jst().datetime; for (const x of list) { if (D.employees[x.emp_no]) continue; D.employees[x.emp_no] = { emp_no: x.emp_no, name: x.name, role: x.role, dept_id: x.dept_id || null, site_id: '1', needs_profile: true, active: true, pending: true, must_change: false, created_at: now, updated_at: now }; n++; } save(); return { added: n, skipped: list.length - n }; },
     async deleteEmployee(e) { delete D.employees[e.id]; delete D.pw[e.id]; save(); },
     async deleteAllOrders() { const n = Object.keys(D.orders).length; D.orders = {}; save(); return n; },
     async allOrders() { return list('orders'); },

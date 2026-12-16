@@ -122,12 +122,12 @@
         $('#f', m).onchange = async (e) => {
           const file = e.target.files[0]; if (!file) return;
           try {
-            list = L.parseEmployeeTable(await L.readTable(file));
+            list = L.parseEmployeeTable(await L.readTable(file)).map((x) => ({ ...x, dept_id: (App.M.depts.find((d) => d.name === x.dept_name) || {}).id || null }));
             const exist = new Set((await Store.employees(true)).map((x) => x.id));
             const ok = list.filter((x) => !x.errors.length && !exist.has(x.emp_no));
             $('#pv', m).innerHTML = `<p><b>${list.length}行</b>：新しく登録 <b>${ok.length}人</b>／登録済みで飛ばす ${list.filter((x) => exist.has(x.emp_no)).length}人／エラー ${list.filter((x) => x.errors.length).length}行</p>
-              <div class="tablewrap" style="max-height:40vh"><table class="t"><thead><tr><th>行</th><th>社員番号</th><th>氏名</th><th>権限</th><th>状態</th></tr></thead><tbody>
-              ${list.map((x) => `<tr><td>${x.line}</td><td>${esc(x.emp_no)}</td><td>${esc(x.name)}${x.alias ? `<div class="small muted">${esc(x.alias)}</div>` : ''}</td><td>${x.role === 'admin' ? '管理者' : '一般'}</td><td>${x.errors.length ? `<span class="chip cancel">${esc(x.errors.join('・'))}</span>` : exist.has(x.emp_no) ? '<span class="chip none">登録済み</span>' : '<span class="chip ok">新規</span>'}</td></tr>`).join('')}</tbody></table></div>
+              <div class="tablewrap" style="max-height:40vh"><table class="t"><thead><tr><th>行</th><th>社員番号</th><th>氏名</th><th>部署</th><th>権限</th><th>状態</th></tr></thead><tbody>
+              ${list.map((x) => `<tr><td>${x.line}</td><td>${esc(x.emp_no)}</td><td>${esc(x.name)}${x.alias ? `<div class="small muted">${esc(x.alias)}</div>` : ''}</td><td>${x.dept_id ? esc(App.dept(x.dept_id)) : `<span class="muted">${esc(x.dept_name || '−')}</span>`}</td><td>${x.role === 'admin' ? '管理者' : '一般'}</td><td>${x.errors.length ? `<span class="chip cancel">${esc(x.errors.join('・'))}</span>` : exist.has(x.emp_no) ? '<span class="chip none">登録済み</span>' : '<span class="chip ok">新規</span>'}</td></tr>`).join('')}</tbody></table></div>
               <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok" ${ok.length ? '' : 'disabled'}>${ok.length}人を登録する</button></div>`;
             $('[data-a=no]', m).onclick = () => close();
             $('[data-a=ok]', m).onclick = async () => { const r = await App.run(() => Store.createEmployees(ok)); close(); await App.alertBox('一括登録しました', `${r.added}人を登録しました。<br>各自に、URLと社員番号を伝えてください。ログイン画面の「はじめての方はこちら」から本人がパスワードを登録します。`); done(); };
@@ -220,39 +220,42 @@
   // ================= 月別集計（給与控除） =================
   P['/admin/monthly'] = async (el) => {
     const cd = () => App.M.settings.close_day ?? 15;
-    let ym = L.periodOf(L.addDays(L.jst().date, -10), cd()); let group = 'employee'; // 締め日から10日間は締めたばかりの月を表示
+    let ym = L.periodOf(L.addDays(L.jst().date, -10), cd()); let group = 'employee'; let fdept = ''; // 締め日から10日間は締めたばかりの月を表示
     const render = async () => {
       const { start, end } = L.closePeriod(ym, cd()); const today = L.jst().date;
       const [orders, em] = await Promise.all([Store.ordersRange(start, end), empMap()]);
       const types = App.M.types;
       const keyOf = { employee: (o) => o.emp, department: (o) => (em.get(o.emp) || {}).dept_id || '', site: (o) => o.site_id }[group];
       const map = new Map();
-      for (const o of orders) { const k = keyOf(o); if (!map.has(k)) map.set(k, []); map.get(k).push(o); }
+      const inDept = (o) => !fdept || ((em.get(o.emp) || {}).dept_id || '-') === fdept;
+      for (const o of orders.filter(inDept)) { const k = keyOf(o); if (!map.has(k)) map.set(k, []); map.get(k).push(o); }
       const rows = [...map.entries()].map(([k, list]) => {
         const act = list.filter((o) => o.status === 'active'); const e = em.get(k) || {};
         const label = group === 'employee' ? [k, e.name || k, App.dept(e.dept_id)] : group === 'department' ? [App.dept(k) || '（未設定）'] : [App.site(k)];
         return { label, by: types.map((t) => act.filter((o) => o.type_id === t.id).length), total: act.length, amount: act.reduce((s, o) => s + o.price, 0), cancelled: list.length - act.length, unpicked: act.filter((o) => !o.pickup_at && o.date < today).length };
       }).sort((a, b) => String(a.label[0]).localeCompare(String(b.label[0])));
       const lead = { employee: ['社員番号', '氏名', '部署'], department: ['部署'], site: ['届け先'] }[group];
-      const H = [...lead, ...types.map((t) => `${t.name}回数`), '合計回数', '利用金額（控除額）', 'キャンセル件数', '未受け取り件数'];
-      const R = rows.map((r) => [...r.label, ...r.by, r.total, r.amount, r.cancelled, r.unpicked]);
+      const H = [...lead, '利用金額（控除額）', '合計回数', ...types.map((t) => `${t.name}回数`), 'キャンセル件数', '未受け取り件数'];
+      const R = rows.map((r) => [...r.label, r.amount, r.total, ...r.by, r.cancelled, r.unpicked]);
       el.innerHTML = `${head('月別集計（給与控除）')}
         <div class="card"><div class="row between"><div class="row" style="flex-wrap:nowrap"><button class="btn sm" id="pv">‹</button><div class="center" style="min-width:0"><b style="font-size:1.1rem">${Number(ym.slice(5))}月分</b><div class="small muted nowrap">${md(start)}〜${md(end)}</div></div><button class="btn sm" id="nx">›</button></div>
           <div class="row"><button class="btn sm" id="xc">CSV出力</button><button class="btn sm pri" id="xx">Excel出力</button></div></div>
+          <div class="filters" style="margin-top:10px"><select class="input" id="fdept"><option value="">部署：すべて</option>${App.M.depts.map((d) => `<option value="${d.id}" ${fdept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="-" ${fdept === '-' ? 'selected' : ''}>部署：未設定</option></select></div>
           <div class="pill-tabs" style="margin-top:10px">${[['employee', '従業員別'], ['department', '部署別'], ['site', '届け先別']].map(([k, l]) => `<button data-g="${k}" class="${k === group ? 'on' : ''}">${l}</button>`).join('')}</div>
           <div class="grid g3 msum" style="margin-top:12px"><div class="stat"><div class="k">人数</div><div class="v">${rows.filter((r) => r.total).length}<small>人</small></div></div>
             <div class="stat"><div class="k">注文</div><div class="v">${rows.reduce((t, r) => t + r.total, 0)}<small>個</small></div></div>
             <div class="stat pri"><div class="k">合計金額</div><div class="v" style="font-size:1.15rem">${yen(rows.reduce((t, r) => t + r.amount, 0))}</div></div></div>
           <div class="list mlist">${rows.length ? rows.map((r) => `<div class="it"><div class="grow" style="min-width:0"><div class="one"><b>${esc(group === 'employee' ? r.label[1] : r.label[0])}</b>${group === 'employee' ? `<span class="muted small">　${esc(r.label[0])}・${esc(r.label[2] || '')}</span>` : ''}</div>
             <div class="small muted">${types.map((t, i) => `<span class="nowrap"><span class="tdot" style="display:inline-block;width:8px;height:8px;background:${App.typeColor(t.id).c}"></span> ${esc(t.name)} ${r.by[i]}</span>`).join('　')}${r.cancelled ? `　<span class="nowrap">キャンセル ${r.cancelled}</span>` : ''}</div></div>
-            <div style="text-align:right;flex:none"><b style="font-size:1.15rem">${yen(r.amount)}</b><div class="small muted">${r.total}回</div></div></div>`).join('') : '<p class="muted">データがありません</p>'}</div>
-          <div class="tablewrap mtable"><table class="t"><thead><tr>${H.map((h, i) => `<th class="${i >= lead.length ? 'n' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
-          ${R.map((r) => `<tr>${r.map((v, i) => `<td class="${i >= lead.length ? 'n' : ''}">${i === lead.length + types.length + 1 ? yen(v) : esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${H.length}" class="muted center">データがありません</td></tr>`}</tbody></table></div>
+            <div style="text-align:right;flex:none"><b class="amtb">${yen(r.amount)}</b><div class="small muted">${r.total}回</div></div></div>`).join('') : '<p class="muted">データがありません</p>'}</div>
+          <div class="tablewrap mtable"><table class="t"><thead><tr>${H.map((h, i) => `<th class="${i >= lead.length ? 'n' : ''}${i === lead.length ? ' amt' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
+          ${R.map((r) => `<tr>${r.map((v, i) => i === lead.length ? `<td class="n amt">${yen(v)}</td>` : `<td class="${i >= lead.length ? 'n' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${H.length}" class="muted center">データがありません</td></tr>`}</tbody></table></div>
           <p class="small muted">${end >= today ? `<b>集計中</b>（締め日 ${md(end)} まで変わります）。` : '<b>締め済み</b>の期間です。'}締め日は「設定」で変更できます。受け取らなかった分も利用金額に含みます（請求しない場合は日別一覧で取消してください）。</p></div>`;
       $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
       $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
       $$('[data-g]', el).forEach((b) => b.onclick = () => { group = b.dataset.g; render(); });
-      const name = `月別集計_${{ employee: '従業員別', department: '部署別', site: '届け先別' }[group]}_${ym}分_${start}_${end}`;
+      $('#fdept', el).onchange = (e) => { fdept = e.target.value; render(); };
+      const name = `月別集計_${{ employee: '従業員別', department: '部署別', site: '届け先別' }[group]}${fdept ? '_' + (fdept === '-' ? '部署未設定' : App.dept(fdept)) : ''}_${ym}分_${start}_${end}`;
       $('#xc', el).onclick = () => App.download(new Blob([L.csv(H, R)], { type: 'text/csv' }), name + '.csv');
       $('#xx', el).onclick = () => App.run(async () => App.download(await L.xlsx(name, H, R), name + '.xlsx'));
     };
@@ -261,18 +264,31 @@
 
   // ================= 従業員 =================
   P['/admin/employees'] = async (el) => {
-    let showOff = false; let q = '';
+    let showOff = false; let q = ''; let fd = ''; let fs = '';
     const render = async () => {
       const all = (await Store.employees()).sort((a, b) => (b.active - a.active) || String(a.id).localeCompare(String(b.id)));
-      const rows = all.filter((e) => (showOff || e.active) && (!q || `${e.id}${e.name}`.replace(/\s/g, '').includes(q.replace(/\s/g, ''))));
+      const qk = L.nameKey(q);
+      const rows = all.filter((e) => (showOff || e.active) && (!q || `${e.id}${L.nameKey(e.name)}${L.nameKey(e.alias || '')}`.includes(qk))
+        && (!fd || (fd === '-' ? !e.dept_id : e.dept_id === fd)) && (!fs || (fs === 'pending' ? e.pending : fs === 'admin' ? e.role === 'admin' : !e.pending)));
+      const deptOpts = `<option value="">部署：すべて</option>${App.M.depts.map((d) => `<option value="${d.id}" ${fd === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="-" ${fd === '-' ? 'selected' : ''}>部署：未設定</option>`;
       el.innerHTML = `${head('従業員', '<button class="btn sm" id="imp">📥 Excelで一括登録</button><button class="btn pri sm" id="add">＋ 新規登録</button>')}
-        <div class="card"><div class="row"><input class="input grow" id="q" placeholder="氏名・社員番号で検索" value="${esc(q)}" style="min-width:200px"><label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> 無効（退職者）も表示</label></div>
-        <div class="tablewrap" style="margin-top:10px"><table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
+        <div class="card"><div class="filters"><input class="input" id="q" placeholder="氏名・社員番号で検索" value="${esc(q)}">
+          <select class="input" id="fd">${deptOpts}</select>
+          <select class="input" id="fs"><option value="">状態：すべて</option><option value="pending" ${fs === 'pending' ? 'selected' : ''}>パスワード未登録</option><option value="done" ${fs === 'done' ? 'selected' : ''}>登録済み</option><option value="admin" ${fs === 'admin' ? 'selected' : ''}>管理者だけ</option></select>
+          <label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> 無効も表示</label></div>
+        <p class="small muted" style="margin:8px 0 0"><b>${rows.length}人</b>（うちパスワード未登録 ${rows.filter((e) => e.pending).length}人）</p>
+        <div class="list mlist">${rows.map((e) => `<div class="it" style="${e.active ? '' : 'opacity:.55'};flex-wrap:wrap"><div class="grow" style="min-width:0"><div class="one"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.id)}</span>${e.role === 'admin' ? ' <span class="chip warn">管理者</span>' : ''}</div>
+          <div class="small muted one">${esc(App.dept(e.dept_id) || '部署未設定')}・${esc(App.site(e.site_id))}${e.alias ? `・${esc(e.alias)}` : ''}</div></div>
+          <div style="flex:none">${e.active ? (e.pending ? '<span class="chip none">未登録</span>' : '<span class="chip ok">登録済</span>') : '<span class="chip hol">無効</span>'}</div>
+          <div class="row" style="width:100%;gap:6px;margin-top:6px"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button><button class="btn sm danger" data-rm="${esc(e.id)}">削除</button>`}</div></div>`).join('') || '<p class="muted">該当する人はいません</p>'}</div>
+        <div class="tablewrap mtable" style="margin-top:10px"><table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
         ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}${e.alias ? `<div class="small muted">${esc(e.alias)}</div>` : ''}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
           <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}</td><td>${e.active ? (e.pending ? '<span class="chip none">パスワード未登録</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>
           <td class="nowrap"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button><button class="btn sm danger" data-rm="${esc(e.id)}">削除</button>`}</td></tr>`).join('')}</tbody></table></div>
         <p class="small muted">無効化するとログインできなくなります（過去の注文は残ります）。無効にした人は「削除」で一覧から消せます（注文の記録は残ります）。</p></div>`;
-      $('#q', el).onchange = (e) => { q = e.target.value; render(); };
+      let tq; $('#q', el).oninput = (e) => { clearTimeout(tq); tq = setTimeout(async () => { q = e.target.value; await render(); const i = $('#q', el); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
+      $('#fd', el).onchange = (e) => { fd = e.target.value; render(); };
+      $('#fs', el).onchange = (e) => { fs = e.target.value; render(); };
       $('#off', el).onchange = (e) => { showOff = e.target.checked; render(); };
       $('#add', el).onclick = () => form(null);
       $('#imp', el).onclick = () => importEmployees(render);

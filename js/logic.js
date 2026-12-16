@@ -294,7 +294,7 @@ const L = {
     const hi = rows.findIndex((r) => r.some((c) => /社員番号/.test(c)) && r.some((c) => /氏名|名前/.test(c)));
     if (hi < 0) throw L.err('1行目に「社員番号」「氏名」の見出しがある表にしてください');
     const H = rows[hi]; const ci = (re) => H.findIndex((c) => re.test(c));
-    const cNo = ci(/社員番号/); const cNm = H.findIndex((c) => /氏名|名前/.test(c) && !/ローマ|別/.test(c)); const cAl = ci(/ローマ|別の書き方|別名|英語/); const cRl = ci(/権限/);
+    const cNo = ci(/社員番号/); const cNm = H.findIndex((c) => /氏名|名前/.test(c) && !/ローマ|別/.test(c)); const cAl = ci(/ローマ|別の書き方|別名|英語/); const cRl = ci(/権限/); const cDp = ci(/部署/);
     const seen = new Set();
     return rows.slice(hi + 1).filter((r) => r.some((c) => String(c).trim())).map((r, i) => {
       const no = L.empNo(r[cNo]); const name = String(r[cNm] || '').trim().replace(/　/g, ' ');
@@ -302,7 +302,8 @@ const L = {
       if (!/^[A-Za-z0-9_-]+$/.test(no)) errors.push('社員番号は英数字'); if (!name) errors.push('氏名がない');
       if (seen.has(no)) errors.push('表の中で重複'); seen.add(no);
       const alias = cAl >= 0 ? String(r[cAl] || '').trim() : '';
-      return { line: hi + i + 2, emp_no: no, name, alias, role, errors };
+      const dept_name = cDp >= 0 ? String(r[cDp] || '').trim() : '';
+      return { line: hi + i + 2, emp_no: no, name, alias, role, dept_name, errors };
     });
   },
   async xlsx(sheetName, headers, rows) {
