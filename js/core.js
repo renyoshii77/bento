@@ -145,7 +145,7 @@ const App = {
         <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen')" title="メニュー">☰ メニュー</button>
       </header>
       <div class="shell">
-        <nav class="side">${App.NAV.map(link).join('')}${admin ? `<div class="sec">管理メニュー</div>${App.ADMIN_NAV.map(link).join('')}` : ''}
+        <nav class="side">${App.NAV.map(link).join('')}${admin ? `<div class="sec">管理メニュー</div>${App.ADMIN_NAV.map(link).join('')}` : u.menu_editor ? `<div class="sec">担当</div>${link(['/admin/menus', '🖼️', 'メニュー表登録'])}` : ''}
           <div class="sec">アカウント</div>${Store.mode === 'demo' ? '<a href="./"><span class="ic">🚪</span>テストモードをやめる</a>' : '<a href="?test"><span class="ic">🧪</span>テストモードで試す</a>'}<a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a></nav>
         <main id="main"></main>
       </div>
@@ -161,7 +161,7 @@ const App = {
     App.layout();
     const main = App.$('#main');
     let page = App.pages[path];
-    if (path.startsWith('/admin') && App.me.role !== 'admin') { App._h = '/home'; return App.render(); } // 管理者以外はホームへ
+    if (path.startsWith('/admin') && App.me.role !== 'admin' && !(path === '/admin/menus' && App.me.menu_editor)) { App._h = '/home'; return App.render(); } // 管理者以外はホームへ（メニュー担当はメニュー表登録だけ開ける）
     if (!page) { main.innerHTML = '<div class="card">ページが見つかりません。<a href="#/home">ホームへ</a></div>'; return; }
     main.innerHTML = '<p class="muted">読み込み中…</p>';
     window.scrollTo(0, 0);

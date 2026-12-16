@@ -266,6 +266,30 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     return expect(os.length >= exp && used === os.length, `${from}〜${to}：${os.length}件・読み取り${used}件`);
   });
 
+
+  log('== メニュー担当（管理者以外でメニュー表だけ登録できる人）');
+  {
+    await A.Store.updateEmployee('0060', { menu_editor: true });
+    const M = await client(); await M.login('0060', '1060'); const N = await client(); await N.login('0061', '1061');
+    const blob = new Blob(['x'], { type: 'image/png' });
+    await T('メニュー担当', 'メニュー担当はメニュー表を登録・削除でき、他の人の一覧にも出る', async () => {
+      await M.Store.uploadMenu({ date_from: today, date_to: addDays(today, 6), title: 'by-editor' }, blob);
+      const c = await client(); await c.login('0062', '1062'); const seen = (await c.Store.menus()).some((m) => m.title === 'by-editor'); await c.close();
+      const m = (await M.Store.menus()).find((x) => x.title === 'by-editor'); await M.Store.deleteMenu(m);
+      const gone = !(await A.Store.menus()).some((x) => x.title === 'by-editor'); return expect(seen && gone, `他の人に表示:${seen}・削除:${gone}`);
+    });
+    await T('メニュー担当', 'メニュー担当でも締切・値段・従業員・カレンダーは変えられない', async () => {
+      const r = [await denied(M.db.doc('config/settings').set({ deadline_min: 1439 }, { merge: true })), await denied(M.db.doc('config/prices').set({ 1: 1 }, { merge: true })),
+        await denied(M.db.doc('employees/0061').update({ role: 'admin' })), await denied(M.db.doc('calendar/' + addDays(today, 3)).set({ orderable: false })),
+        await denied(M.db.collection('employees').get())];
+      return expect(r.every(Boolean), r.join(','));
+    });
+    await T('メニュー担当', '担当でない一般の人はメニュー表を登録できない', async () => expect(await denied(N.db.doc('menus/x1').set({ title: 'x' })) && await denied(N.db.doc('config/settings').update({ menu_rev: 999 }))));
+    await T('メニュー担当', '一般の人が自分をメニュー担当にはできない', async () => expect(await denied(N.db.doc('employees/0061').update({ menu_editor: true }))));
+    await T('メニュー担当', '管理者が担当を外すと、すぐ登録できなくなる', async () => { await A.Store.updateEmployee('0060', { menu_editor: false }); const r = await denied(M.db.doc('menus/x2').set({ title: 'x' })); return expect(r); });
+    await M.close(); await N.close();
+  }
+
   log('== 同時アクセス（テスト用データベース上での測定）');
   const LOAD = [10, 30, 50, 100, 200, 300, 500, 1000]; metrics.load = [];
   const users = Array.from({ length: 299 }, (_, i) => i + 2).filter((i) => i !== 10 && i !== 11 && i !== 5);

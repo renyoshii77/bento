@@ -11,6 +11,8 @@ service cloud.firestore {
     function meData() { return get(/databases/$(db)/documents/employees/$(myEmp())).data; }
     function active() { return signedIn() && exists(linkPath()) && meData().active == true; }
     function isAdmin() { return active() && meData().role == 'admin'; }
+    // メニュー表の登録担当（管理者が従業員ごとに付ける）
+    function menuEditor() { return active() && meData().get('menu_editor', false) == true; }
     function noSpace(s) { return s.replace('[ 　]', ''); }
     // 名前の照合キー（アプリ側でスペース・大文字小文字・アクセント記号を取り除いたもの）
     function nameKeyOf(e) { return ('name_key' in e) ? e.name_key : noSpace(e.name).lower(); }
@@ -62,15 +64,17 @@ service cloud.firestore {
     }
 
     // ---------- マスタ・設定・カレンダー・メニュー ----------
-    match /config/{doc} { allow read: if active(); allow write: if isAdmin() || inSetup(); }
+    match /config/{doc} { allow read: if active(); allow write: if isAdmin() || inSetup();
+      // メニュー担当は、メニュー一覧の版番号だけ上げられる
+      allow update: if doc == 'settings' && menuEditor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['menu_rev']); }
     match /sites/{id} { allow read: if true; // 届け先の名前（はじめての登録画面で選ぶため公開）
       allow write: if isAdmin() || inSetup(); }
     match /depts/{id} { allow read: if true; // 部署の名前（同上）
       allow write: if isAdmin() || inSetup(); }
     match /types/{id} { allow read: if active(); allow write: if isAdmin() || inSetup(); }
     match /calendar/{date} { allow read: if active(); allow write: if isAdmin(); }
-    match /menus/{id} { allow read: if active(); allow write: if isAdmin(); }
-    match /menu_chunks/{id} { allow read: if active(); allow write: if isAdmin(); }
+    match /menus/{id} { allow read: if active(); allow write: if isAdmin() || menuEditor(); }
+    match /menu_chunks/{id} { allow read: if active(); allow write: if isAdmin() || menuEditor(); }
 
     // ---------- 従業員 ----------
     match /auth/{uid} {

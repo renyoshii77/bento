@@ -28,5 +28,13 @@ const now = jst.toISOString().slice(0, 19).replace('T', ' ');
     }
     console.log('該当した人:', emps.length, '／取り消した注文:', n, '（', today, '）');
   }
+  // ③ メニュー担当にする（社員番号と名前のハッシュが両方合う人だけ）
+  const mh = process.env.MENU_EDITOR_HASH, me = process.env.MENU_EDITOR_EMP;
+  if (mh && me) {
+    const d = await db.doc('employees/' + me).get();
+    const ok = d.exists && sha(d.data().name_key || nameKey(d.data().name)) === mh;
+    if (ok) await d.ref.update({ menu_editor: true, updated_at: now });
+    console.log('メニュー担当にした人数:', ok ? 1 : 0);
+  }
   process.exit(0);
 })().catch((e) => { console.error('失敗:', e.message); process.exit(1); });

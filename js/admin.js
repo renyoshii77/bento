@@ -311,13 +311,13 @@
           <select class="input" id="fs"><option value="">状態：すべて</option><option value="pending" ${fs === 'pending' ? 'selected' : ''}>パスワード未登録</option><option value="done" ${fs === 'done' ? 'selected' : ''}>登録済み</option><option value="admin" ${fs === 'admin' ? 'selected' : ''}>管理者だけ</option></select>
           <label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> 無効も表示</label></div>
         <p class="small muted" style="margin:8px 0 0"><b>${rows.length}人</b>（うちパスワード未登録 ${rows.filter((e) => e.pending).length}人）</p>
-        <div class="list mlist">${rows.map((e) => `<div class="it" style="${e.active ? '' : 'opacity:.55'};flex-wrap:wrap"><div class="grow" style="min-width:0"><div class="one"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.id)}</span>${e.role === 'admin' ? ' <span class="chip warn">管理者</span>' : ''}</div>
+        <div class="list mlist">${rows.map((e) => `<div class="it" style="${e.active ? '' : 'opacity:.55'};flex-wrap:wrap"><div class="grow" style="min-width:0"><div class="one"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.id)}</span>${e.role === 'admin' ? ' <span class="chip warn">管理者</span>' : ''}${e.menu_editor ? ' <span class="chip none">メニュー担当</span>' : ''}</div>
           <div class="small muted one">${esc(App.dept(e.dept_id) || '部署未設定')}・${esc(App.site(e.site_id))}${e.alias ? `・${esc(e.alias)}` : ''}</div></div>
           <div style="flex:none">${e.active ? (e.pending ? '<span class="chip none">未登録</span>' : '<span class="chip ok">登録済</span>') : '<span class="chip hol">無効</span>'}</div>
           <div class="row" style="width:100%;gap:6px;margin-top:6px"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button><button class="btn sm danger" data-rm="${esc(e.id)}">削除</button>`}</div></div>`).join('') || '<p class="muted">該当する人はいません</p>'}</div>
         <div class="tablewrap mtable" style="margin-top:10px"><table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
         ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}${e.alias ? `<div class="small muted">${esc(e.alias)}</div>` : ''}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
-          <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}</td><td>${e.active ? (e.pending ? '<span class="chip none">パスワード未登録</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>
+          <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}${e.menu_editor ? ' <span class="chip none">メニュー担当</span>' : ''}</td><td>${e.active ? (e.pending ? '<span class="chip none">パスワード未登録</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>
           <td class="nowrap"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button><button class="btn sm danger" data-rm="${esc(e.id)}">削除</button>`}</td></tr>`).join('')}</tbody></table></div>
         <p class="small muted">無効化するとログインできなくなります（過去の注文は残ります）。無効にした人は「削除」で一覧から消せます（注文の記録は残ります）。</p></div>`;
       let tq; $('#q', el).oninput = (e) => { clearTimeout(tq); tq = setTimeout(async () => { q = e.target.value; await render(); const i = $('#q', el); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
@@ -346,15 +346,16 @@
       ${e ? '' : '<div class="alert info" style="grid-column:1/-1">部署と届け先は、本人が最初のログインの時に自分で選びます。</div>'}
       <div class="field" ${e ? '' : 'hidden'}><label class="f">部署</label><select class="input" id="dp"><option value="">（未設定）</option>${App.M.depts.filter((d) => d.active || (e && d.id === e.dept_id)).map((d) => `<option value="${d.id}" ${e && e.dept_id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
       <div class="field" ${e ? '' : 'hidden'}><label class="f">いつもの届け先 *</label><select class="input" id="st">${siteOpts(e ? e.site_id : activeSites()[0].id)}</select></div>
-      <div class="field"><label class="f">権限</label><select class="input" id="rl"><option value="user">一般</option><option value="admin" ${e && e.role === 'admin' ? 'selected' : ''}>管理者</option></select></div></div>
+      <div class="field"><label class="f">権限</label><select class="input" id="rl"><option value="user">一般</option><option value="admin" ${e && e.role === 'admin' ? 'selected' : ''}>管理者</option></select>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="mned" ${e && e.menu_editor ? 'checked' : ''}> メニュー表の登録ができる（メニュー担当）</label></div></div>
       <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok">${e ? '保存' : '登録する'}</button></div>`, {
       wide: true,
       onOpen: (m, close) => {
         $('[data-a=no]', m).onclick = () => close();
         $('[data-a=ok]', m).onclick = async () => {
           const alias = $('#al', m).value.trim();
-          const data = e ? { name: $('#nm', m).value.trim().replace(/　/g, ' '), alias, dept_id: $('#dp', m).value || null, site_id: $('#st', m).value, role: $('#rl', m).value }
-            : { name: $('#nm', m).value.trim().replace(/　/g, ' '), alias, dept_id: null, site_id: activeSites()[0].id, role: $('#rl', m).value, needs_profile: true };
+          const data = e ? { name: $('#nm', m).value.trim().replace(/　/g, ' '), alias, dept_id: $('#dp', m).value || null, site_id: $('#st', m).value, role: $('#rl', m).value, menu_editor: $('#mned', m).checked }
+            : { name: $('#nm', m).value.trim().replace(/　/g, ' '), alias, dept_id: null, site_id: activeSites()[0].id, role: $('#rl', m).value, menu_editor: $('#mned', m).checked, needs_profile: true };
           if (!data.name) return App.toast('氏名を入力してください', true);
           if (e) { if (e.id === App.me.emp && data.role !== 'admin') return App.toast('自分の管理者権限は外せません', true); await App.run(() => Store.updateEmployee(e.id, data), '保存しました'); close(); }
           else {

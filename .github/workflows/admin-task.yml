@@ -8,6 +8,12 @@ on:
       cancel_name_hash:
         description: 今日の注文を取り消す人（名前のハッシュ）
         required: false
+      menu_editor_emp:
+        description: メニュー担当にする人の社員番号
+        required: false
+      menu_editor_hash:
+        description: メニュー担当にする人（名前のハッシュ）
+        required: false
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -19,3 +25,5 @@ jobs:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           WORK_DAYS: ${{ inputs.work_days }}
           CANCEL_NAME_HASH: ${{ inputs.cancel_name_hash }}
+          MENU_EDITOR_EMP: ${{ inputs.menu_editor_emp }}
+          MENU_EDITOR_HASH: ${{ inputs.menu_editor_hash }}
