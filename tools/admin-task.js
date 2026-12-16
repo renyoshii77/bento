@@ -36,5 +36,19 @@ const now = jst.toISOString().slice(0, 19).replace('T', ' ');
     if (ok) await d.ref.update({ menu_editor: true, updated_at: now });
     console.log('メニュー担当にした人数:', ok ? 1 : 0);
   }
+  // ④ 今どれだけ入っているか（件数とおおよその大きさだけ。個人名は出さない）
+  if (process.env.REPORT) {
+    const size = (o) => Buffer.byteLength(JSON.stringify(o));
+    for (const c of ['orders', 'employees', 'calendar', 'menus', 'menu_chunks', 'sites', 'depts', 'types', 'config', 'login', 'auth']) {
+      const q = await db.collection(c).get(); let b = 0; q.docs.forEach((d) => { b += size(d.data()) + d.id.length + 32; });
+      console.log(`${c}: ${q.size}件・約${(b / 1024).toFixed(0)}KB`);
+    }
+    const o = (await db.collection('orders').get()).docs.map((d) => d.data());
+    const act = o.filter((x) => x.status === 'active');
+    console.log('注文の内訳: 有効', act.length, '件／取消', o.length - act.length, '件／日付', o.length ? o.map((x) => x.date).sort()[0] + '〜' + o.map((x) => x.date).sort().slice(-1)[0] : '-');
+    console.log('今日の注文:', act.filter((x) => x.date === today).length, '件');
+    const e = (await db.collection('employees').get()).docs.map((d) => d.data());
+    console.log('社員: 全', e.length, '人／パスワード登録済み', e.filter((x) => !x.pending).length, '人／無効', e.filter((x) => x.active === false).length, '人／管理者', e.filter((x) => x.role === 'admin').length, '人／メニュー担当', e.filter((x) => x.menu_editor).length, '人');
+  }
   process.exit(0);
 })().catch((e) => { console.error('失敗:', e.message); process.exit(1); });
