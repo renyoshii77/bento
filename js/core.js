@@ -47,7 +47,9 @@ const App = {
   // ---------- modal ----------
   modal(title, html, { wide = false, onOpen } = {}) {
     return new Promise((resolve) => {
-      const bg = document.createElement('div'); bg.className = 'modal-bg';
+      // ボタンの連打で同じ画面が何枚も開かないように（同じ見出しの画面が開いていれば2枚目は出さない）
+      if ([...document.querySelectorAll('.modal-bg')].some((m) => m.dataset.t === String(title))) return resolve(null);
+      const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.dataset.t = String(title);
       bg.innerHTML = `<div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true"><div class="mh"><h2>${title}</h2><button class="x" aria-label="閉じる">×</button></div><div class="mb">${html}</div></div>`;
       document.body.appendChild(bg);
       const close = (v) => { bg.remove(); resolve(v); };

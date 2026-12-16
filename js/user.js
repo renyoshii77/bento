@@ -217,7 +217,9 @@
       const cs = $('#clearSel', el); if (cs) cs.onclick = () => { st.sel.clear(); render(); };
       const gc = $('#goConfirm', el); if (gc) gc.onclick = confirmOrder;
     };
-    const confirmOrder = async () => {
+    let ordering = false; // 連打しても確認画面・注文は1回だけ
+    const confirmOrder = async () => { if (ordering) return; ordering = true; try { await confirmOrder1(); } finally { ordering = false; } };
+    const confirmOrder1 = async () => {
       const items = [...st.sel.entries()].sort().map(([date, type_id]) => ({ date, type_id, shift: st.shift }));
       const total = items.reduce((s, i) => s + App.type(i.type_id).price, 0);
       const ok = await App.confirm('注文内容の確認', `<p>勤務：<b>${st.shift === 'night' ? '🌙 夜勤' : '☀️ 日勤'}</b>　届け先：<b>${esc(App.site(st.site))}</b></p>

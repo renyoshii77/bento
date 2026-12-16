@@ -209,27 +209,11 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
   await T('カレンダー', '区分の誤りは行ごとにエラー表示', async () => { const r = L.parseCalendarTable([['日付', '区分'], ['2027-01-12', '出勤'], ['2027-13-40', '出勤'], ['2027-01-14', 'あいう']]); return expect(r[0].errors.length === 0 && r[1].errors.length > 0 && r[2].errors.length > 0, r.map((x) => x.errors.length).join(',')); });
   await T('カレンダー', '注文済みの日を休日にしても注文は消えない', async () => { const d = futureDays[0]; await A.Store.setCalendarDays([{ date: d, day_type: 'company_holiday', orderable: false }]); const o = (await A.Store.ordersRange(d, d)).find((x) => x.emp === '0001'); await A.Store.setCalendarDays([{ date: d, day_type: 'work', orderable: true }]); return expect(o && o.status === 'active'); });
 
-  log('== 大量データ（データが増えても速さが変わらないか）');
-  const big = [];
-  for (const target of [10000, 50000]) {
-    const t1 = Date.now(); const from = big.length;
-    for (let g = from; g < target; g++) { const d = addDays('2020-01-06', Math.floor(Math.floor(g / 300) * 1.4)); const i = (g % 300) + 1; big.push({ id: `${pad(i)}_${d}`, emp: pad(i), date: d, ym: d.slice(0, 7), site_id: '2', type_id: '1', price: 450, status: 'active', shift: 'day', pickup_at: d, hidden: false }); }
-    for (let i = from; i < big.length; i += 450) { const b = A.db.batch(); big.slice(i, Math.min(i + 450, big.length)).forEach((o) => { const { id, ...x } = o; b.set(A.db.doc('orders/' + id), x); }); await b.commit(); }
-    const wt = Date.now() - t1;
-    const q1 = Date.now(); const r1 = await A.Store.ordersRange(genDays[0], genDays[genDays.length - 1]); const tRange = Date.now() - q1;
-    const q2 = Date.now(); const r2 = await U.Store.ordersOfEmp('0001', [futureDays[0].slice(0, 7)]); const tEmp = Date.now() - q2;
-    const q3 = Date.now(); A.L.summarize(r1, (o) => o.emp, ['1', '2', '3'], today); const tSum = Date.now() - q3;
-    metrics['data' + target] = { write_ms: wt, monthQuery_ms: tRange, monthRows: r1.length, myOrders_ms: tEmp, myRows: r2.length, summarize_ms: tSum };
-    await T('大量データ', `注文が約${target.toLocaleString()}件あっても月別集計・自分の履歴の読み込みが速い`, async () => expect(tRange < 3000 && tEmp < 2000, `月の集計 ${tRange}ms（${r1.length}件）・自分の履歴 ${tEmp}ms（${r2.length}件）`));
-  }
-  // 100万件の集計計算だけ（データベースを使わず計算の速さ）
-  await T('大量データ', '100万件の注文の集計計算（メモリ上）', async () => { const arr = []; for (let i = 0; i < 1000000; i++) arr.push({ emp: pad(i % 300), date: '2027-01-12', type_id: String(1 + (i % 3)), price: PRICE[1 + (i % 3)], status: i % 17 ? 'active' : 'cancelled', pickup_at: 'x' }); const s = Date.now(); const r = A.L.summarize(arr, (o) => o.emp, ['1', '2', '3'], today); const ms = Date.now() - s; metrics.sum1m = ms; return expect(r.length === 300 && ms < 10000, `${ms}ms`); });
-
   log('== 同時アクセス（テスト用データベース上での測定）');
   const LOAD = [10, 30, 50, 100, 200, 300, 500, 1000]; metrics.load = [];
   const users = Array.from({ length: 299 }, (_, i) => i + 2).filter((i) => i !== 10 && i !== 11 && i !== 5);
   for (const n of LOAD) {
-    if (Date.now() - t0 > 40 * 60e3) { metrics.load.push({ n, skipped: '時間切れ' }); continue; }
+    if (Date.now() - t0 > 55 * 60e3) { metrics.load.push({ n, skipped: '時間切れ' }); continue; }
     const clients = []; const loginLat = []; const ordLat = []; const readLat = []; const pickLat = []; let err = 0; const errs = [];
     const mem0 = process.memoryUsage().rss; const cpu0 = process.cpuUsage(); const s0 = Date.now();
     try {
@@ -252,6 +236,22 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     } catch (e) { metrics.load.push({ n, crashed: e.message }); }
     for (const c of clients) await c.close();
   }
+
+  log('== 大量データ（データが増えても速さが変わらないか）');
+  const big = [];
+  for (const target of [10000, 50000]) {
+    const t1 = Date.now(); const from = big.length;
+    for (let g = from; g < target; g++) { const d = addDays('2020-01-06', Math.floor(Math.floor(g / 300) * 1.4)); const i = (g % 300) + 1; big.push({ id: `${pad(i)}_${d}`, emp: pad(i), date: d, ym: d.slice(0, 7), site_id: '2', type_id: '1', price: 450, status: 'active', shift: 'day', pickup_at: d, hidden: false }); }
+    for (let i = from; i < big.length; i += 450) { const b = A.db.batch(); big.slice(i, Math.min(i + 450, big.length)).forEach((o) => { const { id, ...x } = o; b.set(A.db.doc('orders/' + id), x); }); await b.commit(); }
+    const wt = Date.now() - t1;
+    const q1 = Date.now(); const r1 = await A.Store.ordersRange(genDays[0], genDays[genDays.length - 1]); const tRange = Date.now() - q1;
+    const q2 = Date.now(); const r2 = await U.Store.ordersOfEmp('0001', [futureDays[0].slice(0, 7)]); const tEmp = Date.now() - q2;
+    const q3 = Date.now(); A.L.summarize(r1, (o) => o.emp, ['1', '2', '3'], today); const tSum = Date.now() - q3;
+    metrics['data' + target] = { write_ms: wt, monthQuery_ms: tRange, monthRows: r1.length, myOrders_ms: tEmp, myRows: r2.length, summarize_ms: tSum };
+    await T('大量データ', `注文が約${target.toLocaleString()}件あっても月別集計・自分の履歴の読み込みが速い`, async () => expect(tRange < 3000 && tEmp < 2000, `月の集計 ${tRange}ms（${r1.length}件）・自分の履歴 ${tEmp}ms（${r2.length}件）`));
+  }
+  // 100万件の集計計算だけ（データベースを使わず計算の速さ）
+  await T('大量データ', '100万件の注文の集計計算（メモリ上）', async () => { const arr = []; for (let i = 0; i < 1000000; i++) arr.push({ emp: pad(i % 300), date: '2027-01-12', type_id: String(1 + (i % 3)), price: PRICE[1 + (i % 3)], status: i % 17 ? 'active' : 'cancelled', pickup_at: 'x' }); const s = Date.now(); const r = A.L.summarize(arr, (o) => o.emp, ['1', '2', '3'], today); const ms = Date.now() - s; metrics.sum1m = ms; return expect(r.length === 300 && ms < 10000, `${ms}ms`); });
 
   log('== 結果');
   const done = results.filter((r) => r.ok !== null); const pass = done.filter((r) => r.ok).length;
