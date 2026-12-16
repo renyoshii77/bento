@@ -23,7 +23,7 @@ const fsw = {
   batch: () => mem.batch(),
   runTransaction: (fn) => mem.runTransaction(fn),
 };
-const firebase = { initializeApp: (c, name) => ({ auth: () => (name ? secAuth : mainAuth), firestore: () => fsw }), auth: Object.assign(() => mainAuth, { EmailAuthProvider: { credential: (email, pw) => ({ email, pw }) } }), firestore: () => fsw };
+const firebase = { initializeApp: (c, name) => ({ auth: () => (name ? secAuth : mainAuth), firestore: () => fsw }), auth: Object.assign(() => mainAuth, { EmailAuthProvider: { credential: (email, pw) => ({ email, pw }) } }), firestore: Object.assign(() => fsw, { FieldValue: { increment: (n) => ({ __inc: n }) } }) };
 const ctx = { window: {}, firebase, console, Intl, Date, Math, JSON, Promise, Map, Set, Number, String, Object, Array, Blob, FileReader: class { readAsDataURL(b) { b.arrayBuffer().then((ab) => { this.result = 'data:x;base64,' + Buffer.from(ab).toString('base64'); this.onload(); }); } }, atob: (s) => Buffer.from(s, 'base64').toString('binary'), Uint8Array, Uint32Array, Error, setTimeout, crypto: require('crypto').webcrypto };
 ctx.window = ctx; vm.createContext(ctx);
 for (const f of ['logic.js', 'store-firebase.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../js', f), 'utf8').replace(/^const L =/m, 'var L ='), ctx);

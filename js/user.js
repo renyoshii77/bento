@@ -103,7 +103,7 @@
       const pk = $('#pk', el); if (pk) pk.onclick = () => App.run(() => L.pickup(App.me, t), '受け取りを記録しました');
       const upk = $('#unpk', el); if (upk) upk.onclick = async () => { if (await App.confirm('受け取りの取り消し', '受け取りチェックを取り消します。', '取り消す', true)) App.run(() => L.unpickup(App.me, t), '受け取りを取り消しました').catch(() => {}); };
       if (isAdmin) { if (!aUnsub) setADate(aDate); else drawPhone(); }
-    }, L.monthsBetween(now.date, L.addDays(now.date, 62))));
+    }, L.monthsBetween(now.date, L.addDays(now.date, 21)))); // ホームは今日〜3週間先だけ読む
   };
 
   // ================= お弁当注文（カレンダー） =================
@@ -351,7 +351,7 @@
       $$('[data-hide]', el).forEach((b) => b.onclick = () => hide(cancels.filter((o) => o.id === b.dataset.hide)));
       const hc = $('#hideAllC', el); if (hc) hc.onclick = async () => { if (await App.confirm('キャンセル履歴を消す', `キャンセル ${cancels.length}件 を履歴から消します。`, '消す')) hide(cancels); };
     };
-    { const t = L.jst().date; App.watch(Store.watchOrdersOfEmp(App.me.emp, (o) => { all = o; render(); }, L.monthsBetween(L.addDays(t, -400), L.addDays(t, 62)))); }
+    { const t = L.jst().date; App.watch(Store.watchOrdersOfEmp(App.me.emp, (o) => { all = o; render(); }, L.monthsBetween(L.addDays(t, -190), L.addDays(t, 62)))); }
   };
 
   // ================= 部署・届け先（最初のログイン時／マイページから変更） =================

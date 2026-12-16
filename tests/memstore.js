@@ -66,7 +66,9 @@ class DocRef {
   async delete() { this.store._write(() => this._delete()); }
   _set(data, opts) {
     const m = this.store._col(this.col);
-    m.set(this.id, opts && opts.merge ? { ...(m.get(this.id) || {}), ...strip(clone(data)) } : strip(clone(data)));
+    const cur = m.get(this.id) || {}; const d = strip(clone(data));
+    for (const [k, v] of Object.entries(d)) if (v && typeof v === 'object' && '__inc' in v) d[k] = (Number(cur[k]) || 0) + v.__inc; // FieldValue.increment
+    m.set(this.id, opts && opts.merge ? { ...cur, ...d } : d);
   }
   _update(data) {
     const m = this.store._col(this.col);

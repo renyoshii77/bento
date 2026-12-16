@@ -1,5 +1,5 @@
 // お弁当発注 総合テスト（テスト用データベース＝Firebaseエミュレーター上で実行。本番には一切触れない）
-const { client, fixedDate, stats, firebase } = require('./lib');
+const { client, fixedDate, stats, firebase, reads, localStorage } = require('./lib');
 const results = []; const metrics = {}; const t0 = Date.now();
 const log = (...a) => console.log(...a);
 async function T(cat, name, fn) {
@@ -208,6 +208,41 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
   await T('カレンダー', '表の形式が違うファイルははっきりエラーになる', async () => expect(await throws(Promise.resolve().then(() => L.parseCalendarTable([['a', 'b'], ['1', '2']]))) ));
   await T('カレンダー', '区分の誤りは行ごとにエラー表示', async () => { const r = L.parseCalendarTable([['日付', '区分'], ['2027-01-12', '出勤'], ['2027-13-40', '出勤'], ['2027-01-14', 'あいう']]); return expect(r[0].errors.length === 0 && r[1].errors.length > 0 && r[2].errors.length > 0, r.map((x) => x.errors.length).join(',')); });
   await T('カレンダー', '注文済みの日を休日にしても注文は消えない', async () => { const d = futureDays[0]; await A.Store.setCalendarDays([{ date: d, day_type: 'company_holiday', orderable: false }]); const o = (await A.Store.ordersRange(d, d)).find((x) => x.emp === '0001'); await A.Store.setCalendarDays([{ date: d, day_type: 'work', orderable: true }]); return expect(o && o.status === 'active'); });
+
+
+  log('== 読み取り回数（無料枠：1日5万回）');
+  {
+    // 「アプリを開いてホームを出す」までに読む件数を数える
+    const openHome = async (no, pw) => {
+      const c = await client(); const r0 = reads.n; await c.login(no, pw);
+      const now = c.L.jst(); await c.Store.calendar(now.date, c.L.addDays(now.date, 20));
+      await new Promise((res) => { const un = c.Store.watchOrdersOfEmp(c.me.emp, () => { un(); res(); }, c.L.monthsBetween(now.date, c.L.addDays(now.date, 21))); });
+      const n = reads.n - r0; await c.close(); return n;
+    };
+    localStorage.clear(); const cold = await openHome('0002', '1002'); const warm = await openHome('0002', '1002');
+    metrics.readsPerOpen = { cold, warm };
+    await T('読み取り', `ホームを開く読み取り件数：初回${cold}件 → 2回目以降${warm}件`, async () => expect(warm < cold, `初回${cold}件・2回目以降${warm}件（ルールの確認分は含まない）`));
+    await T('読み取り', '管理者が値段を変えると、次に開いた人には新しい値段が出る', async () => {
+      const c = await client(); await c.login('0002', '1002'); const p0 = (await c.Store.master(true)).types.find((t) => t.id === '2').price; await c.close();
+      await A.Store.setPrice('2', 400);
+      const d = await client(); await d.login('0002', '1002'); const p1 = (await d.Store.master(true)).types.find((t) => t.id === '2').price;
+      const day = futureDays[35]; let ok = true; try { await d.L.placeOrders(d.me, { emp: '0002', site_id: '1', items: [{ date: day, type_id: '2' }] }); } catch (e) { ok = e.message; }
+      await A.Store.setPrice('2', 380); await d.close(); return expect(p0 === 380 && p1 === 400 && ok === true, `前${p0}円→後${p1}円・注文:${ok}`);
+    });
+    await T('読み取り', '管理者がカレンダーを変えると、次に開いた人に反映される', async () => {
+      const day = futureDays[36]; const c = await client(); await c.login('0003', '1003'); const b = c.L.dayInfo(day, await c.Store.calendar(day, day)).orderable; await c.close();
+      await A.Store.setCalendarDays([{ date: day, day_type: 'company_holiday', orderable: false }]);
+      const d = await client(); await d.login('0003', '1003'); const a = d.L.dayInfo(day, await d.Store.calendar(day, day)).orderable; await d.close();
+      await A.Store.setCalendarDay(day, null); return expect(b === true && a === false, `前:${b ? '出勤' : '休み'} → 後:${a ? '出勤' : '休み'}`);
+    });
+    await T('読み取り', '管理者がメニュー表を追加すると、次に開いた人の一覧に出る', async () => {
+      const c = await client(); await c.login('0004', '1004'); const n0 = (await c.Store.menus()).length; await c.close();
+      const ctx = A; const blob = new Blob(['x'], { type: 'image/png' });
+      global.FileReader = class { readAsDataURL(b) { b.arrayBuffer().then((ab) => { this.result = 'data:image/png;base64,' + Buffer.from(ab).toString('base64'); this.onload(); }); } };
+      await ctx.Store.uploadMenu({ week: 'test' }, blob);
+      const d = await client(); await d.login('0004', '1004'); const n1 = (await d.Store.menus()).length; await d.close(); return expect(n1 === n0 + 1, `${n0}件→${n1}件`);
+    });
+  }
 
   log('== 同時アクセス（テスト用データベース上での測定）');
   const LOAD = [10, 30, 50, 100, 200, 300, 500, 1000]; metrics.load = [];

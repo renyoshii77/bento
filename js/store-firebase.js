@@ -16,6 +16,16 @@ window.Store = (() => {
     return L.err(m[e.code] || e.message);
   };
   const wrap = async (fn) => { try { return await fn(); } catch (e) { throw friendly(e); } };
+  // 読み取り回数を減らすため、めったに変わらないデータ（設定・届け先・カレンダー・メニュー一覧）はスマホに保存しておく。
+  // 管理者が変更すると設定の「版番号」が上がり、次に開いた人だけが読み直す
+  const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+  const pid = () => (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId) || '';
+  const bump = (...keys) => db.doc('config/settings').set(Object.fromEntries(keys.map((k) => [k, firebase.firestore.FieldValue.increment(1)])), { merge: true });
+  let settingsCache = null, settingsAt = 0;
+  const readSettings = async (force) => {
+    if (!force && settingsCache && Date.now() - settingsAt < 30000) return settingsCache;
+    settingsCache = (await db.doc('config/settings').get()).data() || { deadline: '08:30', deadline_min: 510 }; settingsAt = Date.now(); return settingsCache;
+  };
 
   return {
     mode: 'firebase',
@@ -122,21 +132,36 @@ window.Store = (() => {
     // ---------- マスタ・設定 ----------
     async master(force) {
       if (!force && mc && Date.now() - mAt < 30000) return mc;
-      const [sites, depts, types, st, pr] = await Promise.all([db.collection('sites').get(), db.collection('depts').get(), db.collection('types').get(), db.doc('config/settings').get(), db.doc('config/prices').get()]);
+      const settings = await readSettings(true); const rev = settings.rev || 0;
+      const key = 'bento_master_' + pid(); let c = LS.get(key);
+      if (!c || c.rev !== rev) {
+        const [sites, depts, types, pr] = await Promise.all([db.collection('sites').get(), db.collection('depts').get(), db.collection('types').get(), db.doc('config/prices').get()]);
+        c = { rev, sites: docs(sites), depts: docs(depts), types: docs(types), prices: pr.data() || {} }; LS.set(key, c);
+      }
       const sort = (a, b) => (a.sort || 0) - (b.sort || 0) || Number(a.id) - Number(b.id);
-      const prices = pr.data() || {};
-      mc = { sites: docs(sites).sort(sort), depts: docs(depts).sort(sort), types: docs(types).sort(sort).map((t) => ({ ...t, price: prices[t.id] ?? 0 })), settings: st.data() || { deadline: '08:30', deadline_min: 510 } };
+      mc = { sites: [...c.sites].sort(sort), depts: [...c.depts].sort(sort), types: [...c.types].sort(sort).map((t) => ({ ...t, price: c.prices[t.id] ?? 0 })), settings };
       mAt = Date.now(); return mc;
     },
-    async deleteMaster(col, id) { return wrap(async () => { await db.doc(`${col}/${id}`).delete(); mc = null; }); },
-    async saveMaster(col, id, data) { return wrap(async () => { await db.doc(`${col}/${id}`).set(data, { merge: true }); mc = null; }); },
-    async saveSettings(data) { return wrap(async () => { await db.doc('config/settings').set(data, { merge: true }); mc = null; }); },
-    async setPrice(typeId, price) { return wrap(async () => { await db.doc('config/prices').set({ [typeId]: price }, { merge: true }); mc = null; }); },
+    async deleteMaster(col, id) { return wrap(async () => { await db.doc(`${col}/${id}`).delete(); await bump('rev'); mc = null; }); },
+    async saveMaster(col, id, data) { return wrap(async () => { await db.doc(`${col}/${id}`).set(data, { merge: true }); await bump('rev'); mc = null; }); },
+    async saveSettings(data) { return wrap(async () => { await db.doc('config/settings').set(data, { merge: true }); mc = null; settingsCache = null; }); },
+    async setPrice(typeId, price) { return wrap(async () => { await db.doc('config/prices').set({ [typeId]: price }, { merge: true }); await bump('rev'); mc = null; }); },
 
     // ---------- 会社カレンダー ----------
     async calendar(from, to) {
-      const s = await db.collection('calendar').where('date', '>=', from).where('date', '<=', to).get();
-      return Object.fromEntries(docs(s).map((r) => [r.date, r]));
+      const months = L.monthsBetween(from, to);
+      const all = async () => Object.fromEntries(docs(await db.collection('calendar').where('date', '>=', from).where('date', '<=', to).get()).map((r) => [r.date, r]));
+      if (months.length > 24) return all(); // バックアップなど全期間は、その都度読む
+      const rev = (await readSettings()).cal_rev || 0; const key = 'bento_cal_' + pid();
+      let c = LS.get(key); if (!c || c.rev !== rev) c = { rev, m: {} };
+      const miss = months.filter((m) => !c.m[m]);
+      if (miss.length) {
+        const s0 = L.monthRange(miss[0]).start, s1 = L.monthRange(miss[miss.length - 1]).end;
+        const got = docs(await db.collection('calendar').where('date', '>=', s0).where('date', '<=', s1).get());
+        miss.forEach((m) => { c.m[m] = got.filter((r) => r.date.slice(0, 7) === m); });
+        const keep = Object.keys(c.m).sort().slice(-12); c.m = Object.fromEntries(keep.map((k) => [k, c.m[k]])); LS.set(key, c);
+      }
+      return Object.fromEntries(months.flatMap((m) => c.m[m] || []).filter((r) => r.date >= from && r.date <= to).map((r) => [r.date, r]));
     },
     async setCalendarDays(list) {
       return wrap(async () => {
@@ -145,9 +170,10 @@ window.Store = (() => {
           list.slice(i, i + 400).forEach((d) => b.set(db.doc('calendar/' + d.date), { date: d.date, day_type: d.day_type, orderable: d.orderable, note: d.note || '' }));
           await b.commit();
         }
+        await bump('cal_rev'); settingsCache = null;
       });
     },
-    async setCalendarDay(date, data) { return wrap(() => (data ? db.doc('calendar/' + date).set({ date, ...data }) : db.doc('calendar/' + date).delete())); },
+    async setCalendarDay(date, data) { return wrap(async () => { await (data ? db.doc('calendar/' + date).set({ date, ...data }) : db.doc('calendar/' + date).delete()); await bump('cal_rev'); settingsCache = null; }); },
 
     // ---------- 注文 ----------
     async createOrder(id, data) {
@@ -263,7 +289,9 @@ window.Store = (() => {
     // メニュー一覧は1分間使い回す。画像は一度読んだら端末に残して、2回目からはすぐ表示
     async menus() {
       if (menuList && Date.now() - menuAt < 60000) return menuList;
-      menuList = docs(await db.collection('menus').get()); menuAt = Date.now(); return menuList;
+      const rev = (await readSettings()).menu_rev || 0; const key = 'bento_menus_' + pid(); const c = LS.get(key);
+      if (c && c.rev === rev) menuList = c.list; else { menuList = docs(await db.collection('menus').get()); LS.set(key, { rev, list: menuList }); }
+      menuAt = Date.now(); return menuList;
     },
     async uploadMenu(meta, blob) {
       return wrap(async () => {
@@ -272,10 +300,10 @@ window.Store = (() => {
         const CH = 700000; const chunks = Math.ceil(b64.length / CH);
         await Promise.all([...Array(chunks).keys()].map((i) => db.doc(`menu_chunks/${id}_${i}`).set({ data: b64.slice(i * CH, (i + 1) * CH) })));
         await db.doc('menus/' + id).set({ ...meta, mime: blob.type, size: blob.size, chunks, created_at: L.jst().datetime, by: me.name });
-        menuList = null;
+        await bump('menu_rev'); settingsCache = null; menuList = null;
       });
     },
-    async deleteMenu(m) { return wrap(async () => { await Promise.all([...Array(m.chunks).keys()].map((i) => db.doc(`menu_chunks/${m.id}_${i}`).delete())); await db.doc('menus/' + m.id).delete(); menuList = null; blobs.delete(m.id); }); },
+    async deleteMenu(m) { return wrap(async () => { await Promise.all([...Array(m.chunks).keys()].map((i) => db.doc(`menu_chunks/${m.id}_${i}`).delete())); await db.doc('menus/' + m.id).delete(); await bump('menu_rev'); settingsCache = null; menuList = null; blobs.delete(m.id); }); },
     async menuBlob(m) {
       if (blobs.has(m.id)) return blobs.get(m.id);
       const p = (async () => {
