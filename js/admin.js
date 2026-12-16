@@ -483,9 +483,9 @@
             <label class="btn" style="cursor:pointer">🖼️ 写真・ファイルを選ぶ<input type="file" id="pick" accept="image/*,.pdf" multiple hidden></label></div>
             <div id="sel" class="row" style="margin-top:8px"></div></div></div>
           <div class="row" style="margin-top:12px"><span class="grow"></span><button class="btn pri">アップロード</button></div></form>
-        <div class="card"><h2>登録済み</h2><div class="tablewrap"><table class="t"><thead><tr><th>期間</th><th>タイトル</th><th>登録</th><th></th></tr></thead><tbody>
-          ${list.map((m) => `<tr><td class="nowrap">${md(m.date_from)}${m.date_to !== m.date_from ? `〜${md(m.date_to)}` : ''}</td><td>${esc(m.title || m.name)}</td><td class="small">${esc(m.by || '')}<br>${esc(m.created_at || '')}</td>
-            <td class="nowrap"><button class="btn sm" data-v="${m.date_from}">表示</button><button class="btn sm danger" data-d="${esc(m.id)}">削除</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted center">未登録</td></tr>'}</tbody></table></div></div>`;
+        <div class="card"><h2>登録済み</h2><div class="list">
+          ${list.map((m) => `<div class="it" style="flex-wrap:wrap;gap:8px"><div class="grow" style="min-width:0"><b>${md(m.date_from)}${m.date_to !== m.date_from ? `〜${md(m.date_to)}` : ''}</b><div class="small muted">${esc(m.by || '')}${m.created_at ? `・${esc(m.created_at.slice(5, 16).replace('-', '/'))} 登録` : ''}</div></div>
+            <div class="row" style="flex:none;gap:6px"><button class="btn sm" data-v="${m.date_from}">表示</button><button class="btn sm danger" data-d="${esc(m.id)}">削除</button></div></div>`).join('') || '<p class="muted center">まだ登録されていません</p>'}</div></div>`;
       const f = $('#up', el); let files = [];
       const drawSel = () => {
         $('#sel', el).innerHTML = files.length ? files.map((x, i) => `<div style="position:relative;width:84px;text-align:center" class="small">${/^image\//.test(x.type) ? `<img src="${URL.createObjectURL(x)}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">` : '<div style="width:84px;height:84px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:1.6rem">📄</div>'}<button type="button" class="btn sm danger" data-rm="${i}" style="position:absolute;top:2px;right:2px;min-height:26px;padding:0 6px">✕</button></div>`).join('') + `<span class="small muted">${files.length}枚選択中（続けて撮影・追加できます）</span>` : '<span class="small muted">まだ選んでいません</span>';
