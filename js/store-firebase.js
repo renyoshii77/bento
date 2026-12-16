@@ -173,6 +173,8 @@ window.Store = (() => {
         await bump('cal_rev'); settingsCache = null;
       });
     },
+    // 登録されている一番先の日付（年度のカレンダーの入れ忘れに気づくため。1件だけ読む）
+    async calendarLastDate() { const s = await db.collection('calendar').orderBy('date', 'desc').limit(1).get(); return s.empty ? null : s.docs[0].id; },
     async setCalendarDay(date, data) { return wrap(async () => { await (data ? db.doc('calendar/' + date).set({ date, ...data }) : db.doc('calendar/' + date).delete()); await bump('cal_rev'); settingsCache = null; }); },
 
     // ---------- 注文 ----------
@@ -273,6 +275,12 @@ window.Store = (() => {
       });
     },
     async allOrders() { return docs(await db.collection('orders').get()); },
+    // 終わってから日がたったメニュー表を消す（画像がたまり続けないように）
+    async cleanupMenus(keepDays = 60) {
+      const limit = L.addDays(L.jst().date, -keepDays); const old = (await this.menus()).filter((m) => m.date_to && m.date_to < limit);
+      for (const m of old) await this.deleteMenu(m);
+      return old.length;
+    },
     // パスワード再登録：今のパスワードを使えなくして、本人が「はじめての方」から登録し直せる状態に戻す
     async resetPassword(e) {
       return wrap(async () => {

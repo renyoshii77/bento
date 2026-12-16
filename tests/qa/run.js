@@ -244,6 +244,28 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     });
   }
 
+
+  log('== 長く使うための仕組み');
+  await T('長期運用', '終わって60日を過ぎたメニュー表は消え、今週分は残る', async () => {
+    const blob = new Blob(['x'], { type: 'image/png' }); const t = today;
+    await A.Store.uploadMenu({ date_from: addDays(t, -100), date_to: addDays(t, -94), title: 'old' }, blob);
+    await A.Store.uploadMenu({ date_from: t, date_to: addDays(t, 6), title: 'now' }, blob);
+    const n = await A.Store.cleanupMenus(60); const left = (await A.Store.menus()).map((m) => m.title);
+    const chunks = (await A.db.collection('menu_chunks').get()).size;
+    return expect(n === 1 && !left.includes('old') && left.includes('now'), `消した${n}件・残り[${left.join(',')}]・画像の断片${chunks}件`);
+  });
+  await T('長期運用', '会社カレンダーの登録済みの最後の日がわかる（1件だけ読む）', async () => {
+    const far = addDays(today, 200); await A.Store.setCalendarDays([{ date: far, day_type: 'company_holiday', orderable: false }]);
+    const r0 = reads.n; const last = await A.Store.calendarLastDate(); const used = reads.n - r0;
+    await A.Store.setCalendarDay(far, null); return expect(last === far && used <= 1, `${last}・読み取り${used}件`);
+  });
+  await T('長期運用', '期間を選んだ控えは、その期間の注文だけ読む', async () => {
+    const from = genDays[0].slice(0, 7) + '-01'; const to = A.L.monthRange(genDays[0].slice(0, 7)).end;
+    const r0 = reads.n; const os = await A.Store.ordersRange(from, to); const used = reads.n - r0;
+    const exp = gen.filter((o) => o.date >= from && o.date <= to).length;
+    return expect(os.length >= exp && used === os.length, `${from}〜${to}：${os.length}件・読み取り${used}件`);
+  });
+
   log('== 同時アクセス（テスト用データベース上での測定）');
   const LOAD = [10, 30, 50, 100, 200, 300, 500, 1000]; metrics.load = [];
   const users = Array.from({ length: 299 }, (_, i) => i + 2).filter((i) => i !== 10 && i !== 11 && i !== 5);

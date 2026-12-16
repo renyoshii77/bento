@@ -37,7 +37,7 @@
     let next = null; for (let i = 1; i <= 20; i++) { const d = L.addDays(now.date, i); if (L.dayInfo(d, cal).orderable) { next = d; break; } }
     // 管理者はホームの一番上に「業者に伝える数」と「注文した人・受け取り」を表示（日付を切り替えられる）
     const isAdmin = App.me.role === 'admin';
-    let aDate = now.date; let phoneOrders = null; let aUnsub = null; let em = new Map(); const openSites = new Set();
+    let calWarn = ''; let aDate = now.date; let phoneOrders = null; let aUnsub = null; let em = new Map(); const openSites = new Set();
     const drawPhone = () => {
       const b = $('#phoneBox', el); if (!b || !App.phoneCard) return;
       const btn = (d, label) => `<button data-ad="${d}" class="${aDate === d ? 'on' : ''}">${label}<br><small>${md(d)}</small></button>`;
@@ -69,6 +69,14 @@
       em = new Map((await Store.employees()).map((e) => [e.id, e]));
       try { if (!localStorage.getItem('bento_nk_fix3')) Store.fixNameKeys().then(() => localStorage.setItem('bento_nk_fix3', '1')).catch(() => {}); } catch (_) {}
       // 古い注文への「月」の印付けは完了済み。新しい端末で全件を読み直さないよう、自動実行はやめた
+      // 1日1回：古いメニュー表を消す
+      try { if (localStorage.getItem('bento_menu_clean') !== now.date) Store.cleanupMenus(60).then(() => localStorage.setItem('bento_menu_clean', now.date)).catch(() => {}); } catch (_) {}
+      // 会社カレンダーが2か月先まで入っていなければ知らせる
+      Store.calendarLastDate().then((last) => {
+        if (last && last >= L.addDays(now.date, 60)) return;
+        calWarn = `<div class="alert" style="margin-top:10px">📅 会社カレンダーが${last ? ` ${md(last)} まで` : 'まだ'}しか登録されていません。この先の休み（祝日・会社休日）を入れないと、休みの日にも注文できてしまいます。 <a href="#/admin/calendar">会社カレンダーへ</a></div>`;
+        const b = $('#calWarn', el); if (b) b.innerHTML = calWarn;
+      }).catch(() => {});
       // 今日が休みの日は、最初から次の出勤日を表示
       if (next && !today.orderable) aDate = next;
       App.watch(() => { if (aUnsub) aUnsub(); });
@@ -89,7 +97,7 @@
         : !today.orderable ? '<p class="muted" style="margin:10px 0 0">今日はお休みです。</p>'
         : passed ? `<p style="margin:10px 0 0">今日の分は注文していません（${L.shiftLabel(myShift)}は${esc(L.dlText(S0, myShift))}で締切）。</p><p class="small muted" style="margin:4px 0 0">どうしても必要な場合は <b>${contact}</b> に連絡してください。</p>`
         : `<p style="margin:10px 0">今日の分はまだ注文していません。締切は 日勤 <b>${esc(L.dlText(S0, 'day'))}</b>・夜勤 <b>${esc(L.dlText(S0, 'night'))}</b> です。</p><a class="btn pri big" href="#/order?quick=today">今日の分を注文する</a>`;
-      el.innerHTML = `<h1>こんにちは、${esc(App.me.name)}さん</h1>${isAdmin ? '<div id="phoneBox"></div>' : ''}
+      el.innerHTML = `<h1>こんにちは、${esc(App.me.name)}さん</h1>${isAdmin ? `<div id="calWarn">${calWarn}</div><div id="phoneBox"></div>` : ''}
         <div class="stack">${banners.join('')}</div>
         <div class="card today-big" style="margin-top:14px;${t ? App.tcStyle(t.type_id) : ''}">
           <div class="row between"><h2 style="margin:0">今日 ${md(now.date)}</h2><span class="chip ${today.orderable ? 'none' : 'hol'}">${esc(today.label)}</span></div>

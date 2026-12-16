@@ -102,6 +102,8 @@ window.Store = (() => {
     async updateEmployee(emp, data) { D.employees[emp] = { ...D.employees[emp], ...clone(data), updated_at: L.jst().datetime }; save(); },
     async resetPassword(e) { delete D.pw[e.id]; D.employees[e.id].pending = true; save(); },
     async menus() { return list('menus'); },
+    async cleanupMenus(keepDays = 60) { const limit = L.addDays(L.jst().date, -keepDays); const old = list('menus').filter((m) => m.date_to && m.date_to < limit); for (const m of old) await this.deleteMenu(m); return old.length; },
+    async calendarLastDate() { const k = Object.keys(D.calendar).sort(); return k.length ? k[k.length - 1] : null; },
     async uploadMenu(meta, blob) {
       const id = String(Date.now());
       const b64 = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });

@@ -574,8 +574,10 @@
           ${M.types.map((t) => `<div class="it row" style="padding:6px 0"><span class="tdot" style="background:${App.typeColor(t.id).c}"></span><span style="width:120px">${esc(t.name)}</span><input type="number" class="input" data-price="${t.id}" value="${t.price}" style="max-width:140px" inputmode="numeric"> 円</div>`).join('')}
           <button class="btn pri" id="savePrice" style="margin-top:10px">価格を保存</button></div>
         <div class="card"><div class="row between"><div><h2 style="margin:0">部署・届け先</h2><p class="small muted" style="margin:4px 0 0">部署は ${M.depts.filter((d) => d.active).length}件、届け先は ${M.sites.filter((d) => d.active).length}件 登録されています。</p></div><a class="btn pri sm" href="#/admin/depts">部署・届け先を編集</a></div></div>
-        <div class="card"><h2>データの控え</h2><p class="small muted" style="margin-top:0">無料プランは自動バックアップがありません。月に1回、全部のデータをExcelで保存しておくと安心です。</p>
-          <button class="btn pri" id="bk">📦 全データをExcelで保存</button></div>
+        <div class="card"><h2>データの控え</h2><p class="small muted" style="margin-top:0">無料プランは自動バックアップがありません。月に1回、先月分をExcelで保存しておくと安心です。従業員・カレンダーも一緒に保存されます。</p>
+          <div class="row"><select class="input" id="bkp" style="width:auto">${(() => { const t = L.jst().date; const ym = t.slice(0, 7); const opts = [['m0', `今月（${Number(ym.slice(5))}月）`], ['m1', `先月（${Number(App.addMonth(ym, -1).slice(5))}月）`], ['r3', '直近3か月']]; for (let y = Number(t.slice(0, 4)); y >= 2026; y--) opts.push([`y${y}`, `${y}年（1年分）`]); return opts.map(([v, l], i) => `<option value="${v}" ${i === 1 ? 'selected' : ''}>${l}</option>`).join(''); })()}</select>
+          <button class="btn pri" id="bk">📦 Excelで保存</button></div>
+          <p class="small muted">1年分は1回で注文の件数（約3万件）だけ読み取りを使います。無料枠は1日5万件なので、1年分の保存は1日1回までにしてください。</p></div>
         <div class="card" style="border:1px solid var(--cancel)"><h2>本番開始前の初期化</h2><p class="small muted" style="margin-top:0">テストで入れた注文を<b>全部</b>消します。従業員・カレンダー・メニュー・設定は残ります。本番が始まったら使わないでください。</p>
           <button class="btn danger" id="init">注文を全部消す</button></div>`;
       $('#sf', el).onsubmit = async (e) => {
@@ -583,14 +585,16 @@
         await App.run(() => Store.saveSettings({ deadline: f.deadline.value, deadline_min: L.toMin(f.deadline.value), night_deadline: f.night_deadline.value, night_deadline_min: L.toMin(f.night_deadline.value), company_name: f.company_name.value, vendor_name: f.vendor_name.value, contact: f.contact.value.trim(), close_day: Number(f.close_day.value) }), '保存しました'); render();
       };
       $('#bk', el).onclick = () => App.run(async () => {
-        const [orders, emps, cal] = await Promise.all([Store.allOrders(), Store.employees(true), Store.calendar('2000-01-01', '2100-12-31')]);
+        const v = $('#bkp', el).value; const t = L.jst().date; const ym = t.slice(0, 7);
+        const [from, to] = v === 'm0' ? [`${ym}-01`, L.monthRange(ym).end] : v === 'm1' ? [`${App.addMonth(ym, -1)}-01`, L.monthRange(App.addMonth(ym, -1)).end] : v === 'r3' ? [`${App.addMonth(ym, -2)}-01`, L.monthRange(ym).end] : [`${v.slice(1)}-01-01`, `${v.slice(1)}-12-31`];
+        const [orders, emps, cal] = await Promise.all([Store.ordersRange(from, to), Store.employees(true), Store.calendar(from, to)]);
         const em = new Map(emps.map((e) => [e.id, e]));
         const blob = await L.xlsxBook([
           { name: '注文', headers: ['日付', '社員番号', '氏名', '届け先', '種類', '金額', '状態', '受け取り', 'キャンセル理由', '注文日時'], rows: orders.sort((a, b) => (a.date < b.date ? -1 : 1)).map((o) => [o.date, o.emp, (em.get(o.emp) || {}).name || '', App.site(o.site_id), App.type(o.type_id).name, o.price, o.status === 'active' ? '注文' : 'キャンセル', o.pickup_at || '', o.cancel_reason || '', o.created_at || '']) },
           { name: '従業員', headers: ['社員番号', '氏名', '部署', '届け先', '権限', '状態'], rows: emps.map((e) => [e.id, e.name, App.dept(e.dept_id), App.site(e.site_id), e.role === 'admin' ? '管理者' : '一般', e.active ? '有効' : '無効']) },
           { name: '会社カレンダー', headers: ['日付', '区分', '注文可否', '備考'], rows: Object.values(cal).sort((a, b) => (a.date < b.date ? -1 : 1)).map((c) => [c.date, c.day_type, c.orderable ? '可' : '不可', c.note || '']) },
         ]);
-        App.download(blob, `お弁当_データ控え_${L.jst().date}.xlsx`);
+        App.download(blob, `お弁当_データ控え_${from}_${to}.xlsx`);
       }, '保存しました');
       $('#init', el).onclick = async () => {
         const v = await App.prompt('注文を全部消す', '本当に消す場合は「初期化」と入力してください（元に戻せません）', { required: true, danger: true, okLabel: '全部消す' });
