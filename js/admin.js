@@ -304,13 +304,13 @@
     const render = async () => {
       const all = (await Store.employees()).sort((a, b) => (b.active - a.active) || String(a.id).localeCompare(String(b.id)));
       const qk = L.nameKey(q);
-      const rows = all.filter((e) => (showOff || e.active) && (!q || `${e.id}${L.nameKey(e.name)}${L.nameKey(e.alias || '')}`.includes(qk))
-        && (!fd || (fd === '-' ? !e.dept_id : e.dept_id === fd)) && (!fs || (fs === 'pending' ? e.pending : fs === 'admin' ? e.role === 'admin' : !e.pending)));
+      const rows = all.filter((e) => (showOff || e.active || fs === 'off') && (!q || `${e.id}${L.nameKey(e.name)}${L.nameKey(e.alias || '')}`.includes(qk))
+        && (!fd || (fd === '-' ? !e.dept_id : e.dept_id === fd)) && (!fs || (fs === 'pending' ? e.pending : fs === 'admin' ? e.role === 'admin' : fs === 'off' ? !e.active : !e.pending)));
       const deptOpts = `<option value="">部署：すべて</option>${App.M.depts.filter((d) => d.active || d.id === fd).map((d) => `<option value="${d.id}" ${fd === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="-" ${fd === '-' ? 'selected' : ''}>部署：未設定</option>`;
       el.innerHTML = `${head('従業員', '<button class="btn sm" id="imp">📥 Excelで一括登録</button><button class="btn pri sm" id="add">＋ 新規登録</button>')}
         <div class="card"><div class="filters"><input class="input" id="q" placeholder="氏名・社員番号で検索" value="${esc(q)}">
           <select class="input" id="fd">${deptOpts}</select>
-          <select class="input" id="fs"><option value="">状態：すべて</option><option value="pending" ${fs === 'pending' ? 'selected' : ''}>パスワード未登録</option><option value="done" ${fs === 'done' ? 'selected' : ''}>登録済み</option><option value="admin" ${fs === 'admin' ? 'selected' : ''}>管理者だけ</option></select>
+          <select class="input" id="fs"><option value="">状態：すべて</option><option value="pending" ${fs === 'pending' ? 'selected' : ''}>パスワード未登録</option><option value="done" ${fs === 'done' ? 'selected' : ''}>登録済み</option><option value="admin" ${fs === 'admin' ? 'selected' : ''}>管理者だけ</option><option value="off" ${fs === 'off' ? 'selected' : ''}>無効だけ</option></select>
           <label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> 無効も表示</label></div>
         <p class="small muted" style="margin:8px 0 0"><b>${rows.length}人</b>（うちパスワード未登録 ${rows.filter((e) => e.pending).length}人）</p>
         <div class="list mlist">${rows.map((e) => `<div class="it" style="${e.active ? '' : 'opacity:.55'};flex-wrap:wrap"><div class="grow" style="min-width:0"><div class="one"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.id)}</span>${e.role === 'admin' ? ' <span class="chip warn">管理者</span>' : ''}${e.menu_editor ? ' <span class="chip none">メニュー担当</span>' : ''}</div>
