@@ -76,7 +76,7 @@
   // ================= 日別注文者一覧 =================
   P['/admin/daily'] = async (el, query) => {
     App.M = await Store.master(true); // 部署・届け先の最新を読み直す
-    const f = { date: query.date || L.jst().date, shift: query.shift || '', site: query.site || '', dept: '', type: '', q: '', unpicked: query.unpicked || '' };
+    const f = { date: query.date || L.jst().date, shift: query.shift || '', site: query.site || '', dept: '', type: '', q: '', unpicked: query.unpicked || '', showcx: '' };
     const em = await empMap(); let orders = []; let unsub = null;
     el.innerHTML = `${head('日別注文者一覧', '<button class="btn pri sm" id="addO">＋ 注文を追加</button>')}
       <div class="alert info small" style="margin-bottom:12px">締切後に事務所へ連絡があった注文は「＋ 注文を追加」で入れてください。取消は各行の「取消」から。業者に伝える数と月の集計にそのまま反映されます。</div>
@@ -87,17 +87,18 @@
         <div><label class="f">部署</label><select class="input" id="f_dept"><option value="">すべて</option>${App.M.depts.filter((d) => d.active).map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div>
         <div><label class="f">種類</label><select class="input" id="f_type"><option value="">すべて</option>${App.M.types.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>
         <div><label class="f">氏名・社員番号で検索</label><input class="input" id="f_q" placeholder="例：山田"></div></div>
-        <div class="row" style="margin-top:8px"><label class="check"><input type="checkbox" id="f_unpicked" ${f.unpicked ? 'checked' : ''}> 未受け取り者のみ</label><span class="grow"></span><button class="btn sm" id="xc">CSV出力</button><button class="btn sm" id="xx">Excel出力</button></div></div>
+        <div class="row" style="margin-top:8px"><label class="check"><input type="checkbox" id="f_unpicked" ${f.unpicked ? 'checked' : ''}> 未受け取り者のみ</label><label class="check"><input type="checkbox" id="f_showcx"> キャンセルした人も出す</label><span class="grow"></span><button class="btn sm" id="xc">CSV出力</button><button class="btn sm" id="xx">Excel出力</button></div></div>
       <div class="card"><div id="sum" class="small muted" style="margin-bottom:8px"></div><div class="tablewrap" id="tbl"></div></div>`;
     const rows = () => {
       const n = (s) => String(s || '').replace(/[\s　]/g, '');
       return orders.map((o) => ({ ...o, e: em.get(o.emp) || { name: o.emp, emp_no: o.emp } }))
-        .filter((o) => (!f.shift || L.shiftOf(o) === f.shift) && (!f.site || o.site_id === f.site) && (!f.dept || o.e.dept_id === f.dept) && (!f.type || o.type_id === f.type) && (!f.unpicked || (o.status === 'active' && !o.pickup_at)) && (!f.q || n(o.e.name).includes(n(f.q)) || String(o.emp).includes(f.q)))
+        .filter((o) => (!f.shift || L.shiftOf(o) === f.shift) && (!f.site || o.site_id === f.site) && (!f.dept || o.e.dept_id === f.dept) && (!f.type || o.type_id === f.type) && (!f.unpicked || (o.status === 'active' && !o.pickup_at)) && (f.showcx || o.status === 'active') && (!f.q || n(o.e.name).includes(n(f.q)) || String(o.emp).includes(f.q)))
         .sort((a, b) => (a.status < b.status ? -1 : a.status > b.status ? 1 : L.shiftOf(a).localeCompare(L.shiftOf(b)) || String(a.emp).localeCompare(String(b.emp))));
     };
     const draw = () => {
       const r = rows(); const act = r.filter((o) => o.status === 'active');
-      $('#sum', el).textContent = `${r.length}件（注文 ${act.length} / 受け取り済み ${act.filter((o) => o.pickup_at).length} / 未受け取り ${act.filter((o) => !o.pickup_at).length} / 合計 ${yen(act.reduce((s, o) => s + o.price, 0))}）`;
+      const hid = f.showcx ? 0 : orders.filter((o) => o.status !== 'active').length;
+      $('#sum', el).textContent = `${hid ? `キャンセル ${hid}件は非表示・` : ''}${r.length}件（注文 ${act.length} / 受け取り済み ${act.filter((o) => o.pickup_at).length} / 未受け取り ${act.filter((o) => !o.pickup_at).length} / 合計 ${yen(act.reduce((s, o) => s + o.price, 0))}）`;
       $('#tbl', el).innerHTML = `<table class="t"><thead><tr><th>勤務</th><th>社員番号</th><th>氏名</th><th>部署</th><th>届け先</th><th>注文内容</th><th class="n">金額</th><th>注文日時</th><th>状態</th><th>受け取り</th><th>操作</th></tr></thead><tbody>
         ${r.map((o) => `<tr><td>${L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '<span class="chip none">☀️ 日勤</span>'}</td><td>${esc(o.emp)}</td><td class="nowrap">${esc(o.e.name)}</td><td>${esc(App.dept(o.e.dept_id))}</td><td>${esc(App.site(o.site_id))}</td>
           <td class="nowrap"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span>${esc(App.type(o.type_id).name)}</td><td class="n">${yen(o.price)}</td><td class="small nowrap">${esc((o.created_at || '').slice(5, 16))}</td>
