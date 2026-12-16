@@ -53,6 +53,8 @@ const L = {
   // 名前の照合用：スペース・大文字小文字・アクセント記号（ベトナム語など）を無視する
   // カタカナとひらがな、全角と半角も同じ扱い。「・」や「.」なども無視
   nameKey(s) {
+    const ITAIJI = { '𠮷': '吉', '﨑': '崎', '髙': '高', '巢': '巣', '濵': '浜', '濱': '浜', '邊': '辺', '邉': '辺', '齋': '斎', '齊': '斉', '德': '徳', '櫻': '桜', '澤': '沢', '嶋': '島', '廣': '広', '龍': '竜', '眞': '真' };
+    s = [...String(s || '')].map((c) => ITAIJI[c] || c).join('');
     return String(s || '').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[đĐ]/g, 'd').toLowerCase()
       .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\s　・･.,，、'’\-‐=＝]/g, '');
   },

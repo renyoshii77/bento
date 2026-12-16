@@ -67,7 +67,7 @@
     };
     if (isAdmin) {
       em = new Map((await Store.employees()).map((e) => [e.id, e]));
-      try { if (!localStorage.getItem('bento_nk_fix2')) Store.fixNameKeys().then(() => localStorage.setItem('bento_nk_fix2', '1')).catch(() => {}); } catch (_) {}
+      try { if (!localStorage.getItem('bento_nk_fix3')) Store.fixNameKeys().then(() => localStorage.setItem('bento_nk_fix3', '1')).catch(() => {}); } catch (_) {}
       try { if (!localStorage.getItem('bento_ym_fix')) Store.fixOrderMonths().then(() => localStorage.setItem('bento_ym_fix', '1')).catch(() => {}); } catch (_) {}
       // 今日が休みの日は、最初から次の出勤日を表示
       if (next && !today.orderable) aDate = next;
