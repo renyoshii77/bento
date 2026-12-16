@@ -428,6 +428,7 @@
             });
             const c = $('#commit', m); if (c) c.onclick = async () => {
               const list = rows.filter((r) => r.use).map((r) => ({ date: r.date, day_type: r.day_type, orderable: r.orderable === null ? r.day_type === 'work' : r.orderable, note: r.note }));
+              if (!(await warnOrders(list))) return;
               await App.run(() => Store.setCalendarDays(list), `${list.length}件を反映しました`);
               close(); ym = list[0].date.slice(0, 7); render();
             };
@@ -436,6 +437,13 @@
         };
       },
     });
+    // 注文が入っている日を休みにする時は、件数を見せて確認する（注文は自動ではキャンセルしない）
+    const warnOrders = async (list) => {
+      const off = list.filter((x) => x.date && !x.orderable).map((x) => x.date).sort(); if (!off.length) return true;
+      const os = (await Store.ordersRange(off[0], off[off.length - 1])).filter((o) => o.status === 'active' && off.includes(o.date)); if (!os.length) return true;
+      const by = {}; os.forEach((o) => { by[o.date] = (by[o.date] || 0) + 1; });
+      return App.confirm('注文が入っている日があります', `<p>休みにする日に、すでに注文があります。</p><ul>${Object.keys(by).sort().map((d) => `<li>${md(d)}：<b>${by[d]}件</b></li>`).join('')}</ul><p class="small">注文は自動ではキャンセルされません。必要なら「日別一覧」で取り消してください。このまま保存しますか？</p>`, '保存する');
+    };
     const edit = (x, temp) => App.modal(temp ? '臨時休業の設定' : `${md(x.date)} の設定`, `
       ${temp ? `<div class="field"><label class="f">日付</label><input type="date" class="input" id="dd" value="${x.date}"></div>` : ''}
       <div class="field"><label class="f">区分</label><select class="input" id="dt">${TYPES.map(([k, l]) => `<option value="${k}" ${k === x.day_type ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
@@ -445,7 +453,7 @@
       <div class="mf">${x.registered ? '<button class="btn" id="reset">既定に戻す</button>' : ''}<button class="btn pri" id="ok">保存</button></div>`, {
       onOpen: (m, close) => {
         $('#dt', m).onchange = (e) => { $('#do', m).checked = e.target.value === 'work'; };
-        $('#ok', m).onclick = async () => { await App.run(() => Store.setCalendarDay(temp ? $('#dd', m).value : x.date, { day_type: $('#dt', m).value, orderable: $('#do', m).checked, note: $('#dn', m).value }), '保存しました'); close(); render(); };
+        $('#ok', m).onclick = async () => { if (!(await warnOrders([{ date: temp ? $('#dd', m).value : x.date, orderable: $('#do', m).checked }]))) return; await App.run(() => Store.setCalendarDay(temp ? $('#dd', m).value : x.date, { day_type: $('#dt', m).value, orderable: $('#do', m).checked, note: $('#dn', m).value }), '保存しました'); close(); render(); };
         const rs = $('#reset', m); if (rs) rs.onclick = async () => { await App.run(() => Store.setCalendarDay(x.date, null), '既定に戻しました'); close(); render(); };
       },
     });
