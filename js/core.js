@@ -64,8 +64,8 @@ const App = {
   alertBox(title, html) {
     return App.modal(title, `<div>${html}</div><div class="mf"><button class="btn pri" data-a="ok">OK</button></div>`, { onOpen: (m, close) => { m.querySelector('[data-a=ok]').onclick = () => close(true); } });
   },
-  prompt(title, label, { placeholder = '', required = false, okLabel = 'OK', danger = false } = {}) {
-    return App.modal(title, `<div class="field"><label class="f">${label}</label><textarea class="input" placeholder="${App.esc(placeholder)}"></textarea></div>
+  prompt(title, label, { placeholder = '', required = false, okLabel = 'OK', danger = false, value = '' } = {}) {
+    return App.modal(title, `<div class="field"><label class="f">${label}</label><textarea class="input" placeholder="${App.esc(placeholder)}">${App.esc(value || '')}</textarea></div>
       <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn ${danger ? 'danger' : 'pri'}" data-a="ok">${okLabel}</button></div>`, {
       onOpen: (m, close) => {
         const ta = m.querySelector('textarea');
@@ -100,7 +100,7 @@ const App = {
   NAV: [['/home', '🏠', 'ホーム'], ['/order', '🍱', 'お弁当注文'], ['/menu', '📋', 'メニュー表'], ['/history', '🕘', '注文履歴'], ['/pickup', '✅', '受け取り確認'], ['/mypage', '👤', 'マイページ']],
   BOTTOM: [['/home', '🏠', 'ホーム'], ['/order', '🍱', '注文'], ['/menu', '📋', 'メニュー表'], ['/mypage', '👤', 'マイページ']],
   ADMIN_NAV: [['/admin', '📊', 'ダッシュボード'], ['/admin/daily', '👥', '日別注文者一覧'], ['/admin/sheet', '📄', '発注書'], ['/admin/monthly', '🧮', '月別集計（給与）'],
-    ['/admin/employees', '🪪', '従業員'], ['/admin/calendar', '📅', '会社カレンダー'], ['/admin/menus', '🖼️', 'メニュー表登録'], ['/admin/settings', '⚙️', '設定']],
+    ['/admin/employees', '🪪', '従業員'], ['/admin/depts', '🏢', '部署・届け先'], ['/admin/calendar', '📅', '会社カレンダー'], ['/admin/menus', '🖼️', 'メニュー表登録'], ['/admin/settings', '⚙️', '設定']],
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 

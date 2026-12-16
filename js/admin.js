@@ -125,12 +125,19 @@
             list = L.parseEmployeeTable(await L.readTable(file)).map((x) => ({ ...x, dept_id: (App.M.depts.find((d) => d.name === x.dept_name) || {}).id || null }));
             const exist = new Set((await Store.employees(true)).map((x) => x.id));
             const ok = list.filter((x) => !x.errors.length && !exist.has(x.emp_no));
+            const newDepts = [...new Set(list.filter((x) => x.dept_name && !x.dept_id).map((x) => x.dept_name))];
             $('#pv', m).innerHTML = `<p><b>${list.length}行</b>：新しく登録 <b>${ok.length}人</b>／登録済みで飛ばす ${list.filter((x) => exist.has(x.emp_no)).length}人／エラー ${list.filter((x) => x.errors.length).length}行</p>
               <div class="tablewrap" style="max-height:40vh"><table class="t"><thead><tr><th>行</th><th>社員番号</th><th>氏名</th><th>部署</th><th>権限</th><th>状態</th></tr></thead><tbody>
               ${list.map((x) => `<tr><td>${x.line}</td><td>${esc(x.emp_no)}</td><td>${esc(x.name)}${x.alias ? `<div class="small muted">${esc(x.alias)}</div>` : ''}</td><td>${x.dept_id ? esc(App.dept(x.dept_id)) : `<span class="muted">${esc(x.dept_name || '−')}</span>`}</td><td>${x.role === 'admin' ? '管理者' : '一般'}</td><td>${x.errors.length ? `<span class="chip cancel">${esc(x.errors.join('・'))}</span>` : exist.has(x.emp_no) ? '<span class="chip none">登録済み</span>' : '<span class="chip ok">新規</span>'}</td></tr>`).join('')}</tbody></table></div>
+              ${newDepts.length ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="mkd" checked> 名簿にある部署 ${newDepts.length}件（${esc(newDepts.join('・'))}）も部署として登録する</label>` : ''}
               <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok" ${ok.length ? '' : 'disabled'}>${ok.length}人を登録する</button></div>`;
             $('[data-a=no]', m).onclick = () => close();
-            $('[data-a=ok]', m).onclick = async () => { const r = await App.run(() => Store.createEmployees(ok)); close(); await App.alertBox('一括登録しました', `${r.added}人を登録しました。<br>各自に、URLと社員番号を伝えてください。ログイン画面の「はじめての方はこちら」から本人がパスワードを登録します。`); done(); };
+            $('[data-a=ok]', m).onclick = async () => {
+              if (newDepts.length && $('#mkd', m) && $('#mkd', m).checked) {
+                await App.run(async () => { let id = Math.max(0, ...App.M.depts.map((d) => Number(d.id) || 0)); for (const [i, n] of newDepts.entries()) await Store.saveMaster('depts', String(++id), { name: n, sort: App.M.depts.length + i + 1, active: true }); App.M = await Store.master(true); });
+                ok.forEach((x) => { if (!x.dept_id && x.dept_name) x.dept_id = (App.M.depts.find((d) => d.name === x.dept_name) || {}).id || null; });
+              }
+              const r = await App.run(() => Store.createEmployees(ok)); close(); await App.alertBox('一括登録しました', `${r.added}人を登録しました。<br>各自に、URLと社員番号を伝えてください。ログイン画面の「はじめての方はこちら」から本人がパスワードを登録します。`); done(); };
           } catch (err) { $('#pv', m).innerHTML = `<div class="alert err">${esc(err.message)}</div>`; }
         };
       },
@@ -475,6 +482,36 @@
   };
 
   // ================= 設定（締切・業者・価格・届け先・部署） =================
+  // ================= 部署・届け先 =================
+  P['/admin/depts'] = async (el) => {
+    const ROSTER = ['総務', '経営企画', '物流課', '製剤課', '検査課', '包装課', '生産管理', '生産技術', '品質保証', '開発', '品質管理', '役員・その他'];
+    const render = async () => {
+      App.M = await Store.master(true); const M = App.M;
+      const box = (col, label, rows, hint) => `<div class="card"><h2 style="margin:0 0 4px">${label}<span class="muted small">（${rows.filter((x) => x.active).length}件）</span></h2><p class="small muted" style="margin:0 0 10px">${hint}</p>
+        <div class="list">${rows.map((x) => `<div class="it"><span class="grow one" style="${x.active ? '' : 'opacity:.5'}"><b>${esc(x.name)}</b>${x.active ? '' : '（使わない）'}</span>
+          <button class="btn sm" data-rn="${col}:${x.id}">名前変更</button><button class="btn sm" data-tg="${col}:${x.id}:${x.active ? 0 : 1}">${x.active ? '使わない' : '使う'}</button></div>`).join('') || '<p class="muted">まだありません</p>'}</div>
+        <div class="field" style="margin-top:12px"><label class="f">${label}を追加（1行に1つ、まとめて入れられます）</label><textarea class="input" id="add_${col}" rows="3" placeholder="${col === 'depts' ? '例：\n包装課\n製剤課' : '例：\n本社\n新庄工場'}"></textarea></div>
+        <div class="row" style="justify-content:flex-end">${col === 'depts' ? '<button class="btn sm" id="roster">名簿の部署をまとめて入れる</button>' : ''}<button class="btn pri" data-add="${col}">追加する</button></div></div>`;
+      el.innerHTML = `${head('部署・届け先')}
+        ${box('depts', '部署', M.depts, '本人がはじめての登録で選びます。月別集計や従業員の絞り込みに使います。使わなくなった部署は「使わない」にすると選択肢から消えます（過去の記録は残ります）。')}
+        ${box('sites', '届け先', M.sites, 'お弁当を届ける場所です。業者に伝える数は届け先ごとに出ます。')}`;
+      $$('[data-add]', el).forEach((b) => b.onclick = async () => {
+        const col = b.dataset.add; const rows = M[col];
+        const names = [...new Set($('#add_' + col, el).value.split(/\n|、|,/).map((x) => x.trim()).filter(Boolean))];
+        const have = new Set(rows.map((r) => r.name));
+        const add = names.filter((n) => !have.has(n));
+        if (!add.length) return App.toast(names.length ? 'すでに登録されています' : '名前を入れてください', true);
+        let id = Math.max(0, ...rows.map((r) => Number(r.id) || 0));
+        await App.run(async () => { for (const [i, n] of add.entries()) await Store.saveMaster(col, String(++id), { name: n, sort: rows.length + i + 1, active: true }); }, `${add.length}件 追加しました`);
+        render();
+      });
+      const ro = $('#roster', el); if (ro) ro.onclick = () => { $('#add_depts', el).value = ROSTER.filter((n) => !M.depts.some((d) => d.name === n)).join('\n'); $('#add_depts', el).focus(); };
+      $$('[data-rn]', el).forEach((b) => b.onclick = async () => { const [col, id] = b.dataset.rn.split(':'); const cur = M[col].find((x) => x.id === id); const n = await App.prompt('名前の変更', '新しい名前', { required: true, value: cur && cur.name }); if (n) { await App.run(() => Store.saveMaster(col, id, { name: n }), '変更しました'); render(); } });
+      $$('[data-tg]', el).forEach((b) => b.onclick = async () => { const [col, id, v] = b.dataset.tg.split(':'); await App.run(() => Store.saveMaster(col, id, { active: v === '1' }), '変更しました'); render(); });
+    };
+    await render();
+  };
+
   P['/admin/settings'] = async (el) => {
     const render = async () => {
       App.M = await Store.master(true); const M = App.M; const S = M.settings;
@@ -491,7 +528,7 @@
         <div class="card"><h2>お弁当の価格</h2><p class="small muted" style="margin-top:0">変更後の新しい注文から適用されます（注文済みの金額は変わりません）。</p>
           ${M.types.map((t) => `<div class="it row" style="padding:6px 0"><span class="tdot" style="background:${App.typeColor(t.id).c}"></span><span style="width:120px">${esc(t.name)}</span><input type="number" class="input" data-price="${t.id}" value="${t.price}" style="max-width:140px" inputmode="numeric"> 円</div>`).join('')}
           <button class="btn pri" id="savePrice" style="margin-top:10px">価格を保存</button></div>
-        ${mlist('sites', '届け先', M.sites)}${mlist('depts', '部署', M.depts)}
+        <div class="card"><div class="row between"><div><h2 style="margin:0">部署・届け先</h2><p class="small muted" style="margin:4px 0 0">部署は ${M.depts.filter((d) => d.active).length}件、届け先は ${M.sites.filter((d) => d.active).length}件 登録されています。</p></div><a class="btn pri sm" href="#/admin/depts">部署・届け先を編集</a></div></div>
         <div class="card"><h2>データの控え</h2><p class="small muted" style="margin-top:0">無料プランは自動バックアップがありません。月に1回、全部のデータをExcelで保存しておくと安心です。</p>
           <button class="btn pri" id="bk">📦 全データをExcelで保存</button></div>
         <div class="card" style="border:1px solid var(--cancel)"><h2>本番開始前の初期化</h2><p class="small muted" style="margin-top:0">テストで入れた注文を<b>全部</b>消します。従業員・カレンダー・メニュー・設定は残ります。本番が始まったら使わないでください。</p>
