@@ -9,7 +9,8 @@
       "docs/**",
       "README.md",
       "firestore.rules",
-      "**/.*"
+      "**/.*",
+      "tools/**"
     ],
     "headers": [
       {

@@ -1,0 +1,21 @@
+name: 管理作業（手動）
+on:
+  workflow_dispatch:
+    inputs:
+      work_days:
+        description: 出勤日にする日（カンマ区切り）
+        required: false
+      cancel_name_hash:
+        description: 今日の注文を取り消す人（名前のハッシュ）
+        required: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i firebase-admin@12 --no-save --silent
+      - run: node tools/admin-task.js
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          WORK_DAYS: ${{ inputs.work_days }}
+          CANCEL_NAME_HASH: ${{ inputs.cancel_name_hash }}
