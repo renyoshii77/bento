@@ -6,18 +6,27 @@
   const head = (t, extra = '') => `<div class="row between" style="margin-bottom:12px"><h1 style="margin:0">${t}</h1><div class="row">${extra}</div></div>`;
   const activeSites = () => App.M.sites.filter((s) => s.active);
   const siteOpts = (sel, all) => (all ? `<option value="">${all}</option>` : '') + activeSites().map((s) => `<option value="${s.id}" ${String(sel) === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
-  // 業者へ電話で伝える数（届け先ごと・種類ごと）
+  // 業者へ電話で伝える数（日勤・夜勤 → 届け先 → 種類）
   function phoneCard(orders, date) {
-    const act = orders.filter((o) => o.status === 'active');
-    const sites = activeSites().map((s) => ({ s, list: act.filter((o) => o.site_id === s.id) }));
+    const S = App.M.settings; const now = L.jst();
+    const actAll = orders.filter((o) => o.status === 'active');
     const line = (list) => App.M.types.filter((t) => t.active || list.some((o) => o.type_id === t.id)).map((t) => ({ t, n: list.filter((o) => o.type_id === t.id).length }));
-    const text = `${md(date)}のお弁当\n` + sites.map(({ s, list }) => `${s.name}：` + line(list).map(({ t, n }) => `${t.name}${n}個`).join('、') + `（計${list.length}個）`).join('\n') + `\n合計${act.length}個`;
-    const passed = L.deadlinePassed(date, L.jst(), App.M.settings.deadline_min);
-    return `<div class="card phone"><div class="row between"><h2 style="margin:0">📞 業者に伝える数（${md(date)}）</h2>
-        ${passed ? '<span class="chip ok">締切済み・確定</span>' : `<span class="chip warn">確定前（${esc(String(App.M.settings.deadline).replace(/^0/, ''))}締切）</span>`}</div>
-      ${sites.map(({ s, list }) => `<div class="phrow"><div class="phsite">${esc(s.name)}<span>計 <b>${list.length}</b> 個</span></div>
-        <div class="phitems">${line(list).map(({ t, n }) => { const c = App.typeColor(t.id); return `<div class="phitem" style="border-color:${c.c};background:${c.l};color:${c.d}"><span>${esc(t.name)}</span><b>${n}</b></div>`; }).join('')}</div></div>`).join('')}
-      <div class="row between" style="margin-top:8px"><span>全体の合計 <b style="font-size:1.3rem">${act.length}</b> 個</span><button class="btn sm" data-copy="${esc(text)}">📋 文字でコピー</button></div></div>`;
+    const part = (sh) => {
+      const act = actAll.filter((o) => L.shiftOf(o) === sh);
+      const sites = activeSites().map((s) => ({ s, list: act.filter((o) => o.site_id === s.id) }));
+      const passed = L.shiftPassed(date, now, S, sh);
+      const text = `【${L.shiftLabel(sh)}】\n` + sites.map(({ s, list }) => `${s.name}：` + line(list).map(({ t, n }) => `${t.name}${n}個`).join('、') + `（計${list.length}個）`).join('\n') + `\n${L.shiftLabel(sh)}の合計${act.length}個`;
+      const html = `<div class="shiftblock sh-${sh}"><div class="row between"><div class="shifthead" style="margin:0"><span class="tag sh-${sh}">${sh === 'night' ? '🌙 夜勤' : '☀️ 日勤'}</span><span>計 <b style="font-size:1.3rem">${act.length}</b> 個</span></div>
+          ${passed ? '<span class="chip ok">締切済み・確定</span>' : `<span class="chip warn">確定前（${esc(L.dlText(S, sh))}締切）</span>`}</div>
+        ${sites.map(({ s, list }) => `<div class="phrow"><div class="phsite">${esc(s.name)}<span>計 <b>${list.length}</b> 個</span></div>
+          <div class="phitems">${line(list).map(({ t, n }) => { const c = App.typeColor(t.id); return `<div class="phitem" style="border-color:${c.c};background:${c.l};color:${c.d}"><span>${esc(t.name)}</span><b>${n}</b></div>`; }).join('')}</div></div>`).join('')}
+        <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn sm" data-copy="${esc(`${md(date)}のお弁当\n` + text)}">📋 ${L.shiftLabel(sh)}を文字でコピー</button></div></div>`;
+      return { html, n: act.length };
+    };
+    const d = part('day'); const n = part('night');
+    return `<div class="card phone"><h2 style="margin:0 0 6px">📞 業者に伝える数（${md(date)}）</h2>
+      ${d.html}${n.html}
+      <div class="row between" style="margin-top:10px;border-top:1px solid rgba(255,255,255,.2);padding-top:10px"><span>日勤＋夜勤の合計 <b style="font-size:1.3rem">${actAll.length}</b> 個</span></div></div>`;
   }
   function bindCopy(root) {
     $$('[data-copy]', root).forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy.replace(/\\n/g, '\n')); App.toast('コピーしました'); } catch (_) { App.toast('コピーできませんでした', true); } });
@@ -40,14 +49,21 @@
         <div class="row" style="margin-top:10px"><span class="small muted" style="width:110px">受け取り完了率</span><div class="bar grow"><i style="width:${act.length ? (picked / act.length) * 100 : 0}%"></i></div><b>${act.length ? Math.round((picked / act.length) * 1000) / 10 : 0}%</b></div>`;
     };
     const draw = (orders) => {
-      const passed = L.deadlinePassed(date, L.jst(), App.M.settings.deadline_min);
+      const S = App.M.settings; const now = L.jst();
+      const shiftCard = (sh) => {
+        const list = orders.filter((o) => L.shiftOf(o) === sh); const passed = L.shiftPassed(date, now, S, sh);
+        return `<div class="card shiftcard sh-${sh}"><div class="row between"><div class="shifthead" style="margin:0"><span class="tag sh-${sh}">${sh === 'night' ? '🌙 夜勤' : '☀️ 日勤'}</span><span class="small muted">${esc(L.dlText(S, sh))}締切</span></div>
+            ${passed ? '<span class="chip ok">締切済み</span>' : '<span class="chip warn">受付中</span>'}</div>
+          <div style="margin-top:10px">${block(list)}</div>
+          <div class="grid md-g2" style="margin-top:12px">${activeSites().map((s) => { const l = list.filter((o) => o.site_id === s.id && o.status === 'active'); return `<div class="sitebox"><div class="row between"><b>${esc(s.name)}</b><span><b style="font-size:1.2rem">${l.length}</b> 個</span></div>
+            <div class="small muted">${App.M.types.filter((t) => t.active).map((t) => `${esc(t.name)} ${l.filter((o) => o.type_id === t.id).length}`).join('・')}</div>
+            <div class="row" style="margin-top:8px"><a class="btn sm" href="#/admin/daily?date=${date}&site=${s.id}&shift=${sh}">注文者一覧</a><a class="btn sm" href="#/admin/daily?date=${date}&site=${s.id}&shift=${sh}&unpicked=1">未受け取り</a></div></div>`; }).join('')}</div></div>`;
+      };
       el.innerHTML = `${head('管理ダッシュボード', '<span class="live">リアルタイム更新</span>')}
         <div class="card"><div class="row"><button class="btn sm" id="pv">‹</button><input type="date" class="input" id="dt" value="${date}" style="width:auto;min-height:42px"><button class="btn sm" id="nx">›</button><button class="btn sm" id="td">今日</button>
-          <span class="muted small">締切 ${esc(App.M.settings.deadline)}・${passed ? '<b>締切済み（この数で発注）</b>' : '受付中'}</span></div></div>
+          <a class="btn sm" href="#/admin/sheet?date=${date}">発注書</a></div></div>
         ${phoneCard(orders, date)}
-        <div class="card"><h2>全届け先の合計</h2>${block(orders)}</div>
-        <div class="grid md-g2" style="margin-top:14px">${activeSites().map((s) => `<div class="card" style="margin:0"><h2>届け先：${esc(s.name)}</h2>${block(orders.filter((o) => o.site_id === s.id))}
-          <div class="row" style="margin-top:10px"><a class="btn sm" href="#/admin/daily?date=${date}&site=${s.id}">注文者一覧</a><a class="btn sm" href="#/admin/daily?date=${date}&site=${s.id}&unpicked=1">未受け取り者</a><a class="btn sm" href="#/admin/sheet?date=${date}">発注書</a></div></div>`).join('')}</div>`;
+        ${shiftCard('day')}${shiftCard('night')}`;
       $('#pv', el).onclick = () => go(L.addDays(date, -1)); $('#nx', el).onclick = () => go(L.addDays(date, 1));
       $('#td', el).onclick = () => go(L.jst().date); $('#dt', el).onchange = (e) => go(e.target.value);
       bindCopy(el);
@@ -60,12 +76,13 @@
   // ================= 日別注文者一覧 =================
   P['/admin/daily'] = async (el, query) => {
     App.M = await Store.master(true); // 部署・届け先の最新を読み直す
-    const f = { date: query.date || L.jst().date, site: query.site || '', dept: '', type: '', q: '', unpicked: query.unpicked || '' };
+    const f = { date: query.date || L.jst().date, shift: query.shift || '', site: query.site || '', dept: '', type: '', q: '', unpicked: query.unpicked || '' };
     const em = await empMap(); let orders = []; let unsub = null;
     el.innerHTML = `${head('日別注文者一覧', '<button class="btn pri sm" id="addO">＋ 注文を追加</button>')}
       <div class="alert info small" style="margin-bottom:12px">締切後に事務所へ連絡があった注文は「＋ 注文を追加」で入れてください。取消は各行の「取消」から。業者に伝える数と月の集計にそのまま反映されます。</div>
       <div class="card"><div class="grid md-g3">
         <div><label class="f">日付</label><input type="date" class="input" id="f_date" value="${f.date}"></div>
+        <div><label class="f">勤務</label><select class="input" id="f_shift"><option value="">日勤・夜勤すべて</option><option value="day" ${f.shift === 'day' ? 'selected' : ''}>☀️ 日勤</option><option value="night" ${f.shift === 'night' ? 'selected' : ''}>🌙 夜勤</option></select></div>
         <div><label class="f">届け先</label><select class="input" id="f_site">${siteOpts(f.site, 'すべて')}</select></div>
         <div><label class="f">部署</label><select class="input" id="f_dept"><option value="">すべて</option>${App.M.depts.filter((d) => d.active).map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div>
         <div><label class="f">種類</label><select class="input" id="f_type"><option value="">すべて</option>${App.M.types.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>
@@ -75,14 +92,14 @@
     const rows = () => {
       const n = (s) => String(s || '').replace(/[\s　]/g, '');
       return orders.map((o) => ({ ...o, e: em.get(o.emp) || { name: o.emp, emp_no: o.emp } }))
-        .filter((o) => (!f.site || o.site_id === f.site) && (!f.dept || o.e.dept_id === f.dept) && (!f.type || o.type_id === f.type) && (!f.unpicked || (o.status === 'active' && !o.pickup_at)) && (!f.q || n(o.e.name).includes(n(f.q)) || String(o.emp).includes(f.q)))
-        .sort((a, b) => (a.status < b.status ? -1 : a.status > b.status ? 1 : String(a.emp).localeCompare(String(b.emp))));
+        .filter((o) => (!f.shift || L.shiftOf(o) === f.shift) && (!f.site || o.site_id === f.site) && (!f.dept || o.e.dept_id === f.dept) && (!f.type || o.type_id === f.type) && (!f.unpicked || (o.status === 'active' && !o.pickup_at)) && (!f.q || n(o.e.name).includes(n(f.q)) || String(o.emp).includes(f.q)))
+        .sort((a, b) => (a.status < b.status ? -1 : a.status > b.status ? 1 : L.shiftOf(a).localeCompare(L.shiftOf(b)) || String(a.emp).localeCompare(String(b.emp))));
     };
     const draw = () => {
       const r = rows(); const act = r.filter((o) => o.status === 'active');
       $('#sum', el).textContent = `${r.length}件（注文 ${act.length} / 受け取り済み ${act.filter((o) => o.pickup_at).length} / 未受け取り ${act.filter((o) => !o.pickup_at).length} / 合計 ${yen(act.reduce((s, o) => s + o.price, 0))}）`;
-      $('#tbl', el).innerHTML = `<table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>届け先</th><th>注文内容</th><th class="n">金額</th><th>注文日時</th><th>状態</th><th>受け取り</th><th>操作</th></tr></thead><tbody>
-        ${r.map((o) => `<tr><td>${esc(o.emp)}</td><td class="nowrap">${esc(o.e.name)}</td><td>${esc(App.dept(o.e.dept_id))}</td><td>${esc(App.site(o.site_id))}</td>
+      $('#tbl', el).innerHTML = `<table class="t"><thead><tr><th>勤務</th><th>社員番号</th><th>氏名</th><th>部署</th><th>届け先</th><th>注文内容</th><th class="n">金額</th><th>注文日時</th><th>状態</th><th>受け取り</th><th>操作</th></tr></thead><tbody>
+        ${r.map((o) => `<tr><td>${L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '<span class="chip none">☀️ 日勤</span>'}</td><td>${esc(o.emp)}</td><td class="nowrap">${esc(o.e.name)}</td><td>${esc(App.dept(o.e.dept_id))}</td><td>${esc(App.site(o.site_id))}</td>
           <td class="nowrap"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span>${esc(App.type(o.type_id).name)}</td><td class="n">${yen(o.price)}</td><td class="small nowrap">${esc((o.created_at || '').slice(5, 16))}</td>
           <td>${o.status === 'active' ? '<span class="chip ok">● 注文済み</span>' : `<span class="chip cancel">✕ 取消</span>${o.cancel_reason ? `<div class="small muted">${esc(o.cancel_reason)}</div>` : ''}`}</td>
           <td class="nowrap">${o.status !== 'active' ? '-' : o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未</span>'}</td>
@@ -101,8 +118,8 @@
     const watch = () => { if (unsub) unsub(); unsub = Store.watchOrdersByDate(f.date, (o) => { orders = o; draw(); }); };
     $$('input,select', el).forEach((i) => i.addEventListener(i.id === 'f_q' ? 'input' : 'change', () => { const d = f.date; read(); if (d !== f.date) watch(); else draw(); }));
     const exp = async (fmt) => {
-      read(); const H = ['社員番号', '氏名', '部署', '届け先', '注文内容', '金額', '注文日時', '状態', '受け取り日時'];
-      const R = rows().map((o) => [o.emp, o.e.name, App.dept(o.e.dept_id), App.site(o.site_id), App.type(o.type_id).name, o.price, o.created_at, o.status === 'active' ? '注文済み' : 'キャンセル', o.pickup_at || '']);
+      read(); const H = ['勤務', '社員番号', '氏名', '部署', '届け先', '注文内容', '金額', '注文日時', '状態', '受け取り日時'];
+      const R = rows().map((o) => [L.shiftLabel(L.shiftOf(o)), o.emp, o.e.name, App.dept(o.e.dept_id), App.site(o.site_id), App.type(o.type_id).name, o.price, o.created_at, o.status === 'active' ? '注文済み' : 'キャンセル', o.pickup_at || '']);
       const name = `注文者一覧_${f.date}`;
       if (fmt === 'csv') App.download(new Blob([L.csv(H, R)], { type: 'text/csv' }), name + '.csv'); else App.download(await L.xlsx(name, H, R), name + '.xlsx');
     };
@@ -157,6 +174,7 @@
     const types = App.M.types.filter((t) => t.active); let type = types[0].id;
     App.modal('注文を追加（管理者）', `
       <div class="field"><label class="f">日付</label><input type="date" class="input" id="ad" value="${date}"></div>
+      <div class="field"><label class="f">勤務</label><select class="input" id="ash"><option value="day">☀️ 日勤</option><option value="night">🌙 夜勤</option></select></div>
       <div class="field"><label class="f">だれの注文？（名前か社員番号で絞り込み）</label><input class="input" id="aq" placeholder="例：山田">
         <select class="input" id="ae" size="6" style="margin-top:6px;height:auto">${emps.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}（${esc(e.id)}）</option>`).join('')}</select></div>
       <div class="field"><label class="f">お弁当</label><div class="typesel colored">${types.map((t) => `<button type="button" data-t="${t.id}" class="${t.id === type ? 'on' : ''}" style="${App.tcStyle(t.id)}">${esc(t.name)}<small>${yen(t.price)}</small></button>`).join('')}</div></div>
@@ -171,7 +189,7 @@
         $('[data-a=ok]', m).onclick = async () => {
           if (!sel.value) return App.toast('だれの注文か選んでください', true);
           const d = $('#ad', m).value; const e = em.get(sel.value);
-          try { await App.run(() => L.placeOrders(App.me, { emp: sel.value, site_id: $('#as', m).value, items: [{ date: d, type_id: type }], adminOverride: true }), `${e.name} さんの ${md(d)} を追加しました`); close(); } catch (_) {}
+          try { await App.run(() => L.placeOrders(App.me, { emp: sel.value, site_id: $('#as', m).value, items: [{ date: d, type_id: type, shift: $('#ash', m).value }], adminOverride: true }), `${e.name} さんの ${md(d)} を追加しました`); close(); } catch (_) {}
         };
       },
     });
@@ -180,13 +198,14 @@
   function editOrder(o, who) {
     return App.modal(`注文の変更（${esc(who || '')} ${md(o.date)}）`, `
       <div class="alert" style="margin-bottom:10px">管理者は締切後でも変更できます（履歴に残ります）。</div>
+      <div class="field"><label class="f">勤務</label><select class="input" id="esh">${L.SHIFTS.map(([k, l]) => `<option value="${k}" ${L.shiftOf(o) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field"><label class="f">種類</label><select class="input" id="et">${App.M.types.map((t) => `<option value="${t.id}" ${t.id === o.type_id ? 'selected' : ''}>${esc(t.name)}（${yen(t.price)}）</option>`).join('')}</select></div>
       <div class="field"><label class="f">届け先</label><select class="input" id="es">${siteOpts(o.site_id)}</select></div>
       <div class="field"><label class="f">理由</label><input class="input" id="er" placeholder="例：本人から電話連絡"></div>
       <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok">変更する</button></div>`, {
       onOpen: (m, close) => {
         $('[data-a=no]', m).onclick = () => close(false);
-        $('[data-a=ok]', m).onclick = async () => { await App.run(() => L.changeOrder(App.me, o, { type_id: $('#et', m).value, site_id: $('#es', m).value, reason: $('#er', m).value }), '変更しました'); close(true); };
+        $('[data-a=ok]', m).onclick = async () => { await App.run(() => L.changeOrder(App.me, o, { type_id: $('#et', m).value, site_id: $('#es', m).value, shift: $('#esh', m).value, reason: $('#er', m).value }), '変更しました'); close(true); };
       },
     });
   }
@@ -195,27 +214,27 @@
   P['/admin/sheet'] = async (el, query) => {
     let date = query.date || L.jst().date; let unsub = null;
     const S = App.M.settings;
-    const calc = (orders) => activeSites().map((s) => {
-      const act = orders.filter((o) => o.status === 'active' && o.site_id === s.id);
+    // 日勤・夜勤 × 届け先 ごとに1枚（注文がない夜勤は出さない）
+    const calc = (orders) => L.SHIFTS.flatMap(([sh, shl]) => activeSites().map((s) => {
+      const act = orders.filter((o) => o.status === 'active' && o.site_id === s.id && L.shiftOf(o) === sh);
       const items = App.M.types.map((t) => { const l = act.filter((o) => o.type_id === t.id); return { name: t.name, id: t.id, qty: l.length, amount: l.reduce((x, o) => x + o.price, 0) }; });
-      return { site: s.name, items, qty: act.length, amount: act.reduce((x, o) => x + o.price, 0) };
-    });
+      return { sh, shl, site: s.name, items, qty: act.length, amount: act.reduce((x, o) => x + o.price, 0) };
+    })).filter((d) => d.sh === 'day' || d.qty > 0);
     const printHtml = (data) => `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>お弁当発注書 ${date}</title><style>
       body{font-family:"Hiragino Sans","Yu Gothic","Meiryo",sans-serif;color:#111;margin:0}.bar{padding:12px;background:#f3f5f4;text-align:center}.bar button{font-size:16px;padding:8px 20px}
       .page{width:180mm;max-width:100%;margin:10mm auto;page-break-after:always}h1{text-align:center;letter-spacing:.3em}.to{font-size:18px;border-bottom:1px solid #000;display:inline-block;padding-right:40px}
       table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border:1px solid #333;padding:8px}.meta th{width:30%;background:#f0f0f0;text-align:left}.items th{background:#e8f0ec}.n{text-align:right}tfoot th,tfoot td{font-weight:bold}
       @media print{.bar{display:none}.page{margin:0 auto}}</style></head><body><div class="bar"><button onclick="print()">印刷 / PDFとして保存</button></div>
       ${data.map((d) => `<section class="page"><h1>お弁当発注書</h1><p class="to">${esc(S.vendor_name || '')} 御中</p>
-      <table class="meta"><tr><th>納品日</th><td>${esc(date)}</td></tr><tr><th>発注元</th><td>${esc(S.company_name || '')}</td></tr><tr><th>届け先</th><td>${esc(d.site)}</td></tr></table>
+      <table class="meta"><tr><th>納品日</th><td>${esc(date)}</td></tr><tr><th>発注元</th><td>${esc(S.company_name || '')}</td></tr><tr><th>届け先</th><td>${esc(d.site)}</td></tr><tr><th>勤務</th><td>${esc(d.shl)}</td></tr></table>
       <table class="items"><thead><tr><th>種類</th><th>数量</th><th>金額</th></tr></thead><tbody>${d.items.map((i) => `<tr><td>${esc(i.name)}</td><td class="n">${i.qty}</td><td class="n">${i.amount.toLocaleString()}円</td></tr>`).join('')}</tbody>
       <tfoot><tr><th>合計</th><td class="n">${d.qty}</td><td class="n">${d.amount.toLocaleString()}円</td></tr></tfoot></table></section>`).join('')}</body></html>`;
     const draw = (orders) => {
-      const data = calc(orders); const passed = L.deadlinePassed(date, L.jst(), S.deadline_min);
+      const data = calc(orders);
       el.innerHTML = `${head('発注書')}
-        <div class="card"><div class="row"><label class="f" style="margin:0">納品日</label><input type="date" class="input" id="dt" value="${date}" style="width:auto;min-height:42px">
-          ${passed ? '<span class="chip ok">締切済み：この数で発注</span>' : `<span class="chip warn">確定前（${esc(String(S.deadline).replace(/^0/, ''))}締切）</span>`}</div></div>
+        <div class="card"><div class="row"><label class="f" style="margin:0">納品日</label><input type="date" class="input" id="dt" value="${date}" style="width:auto;min-height:42px"></div></div>
         ${phoneCard(orders, date)}
-        <div class="grid md-g2" style="margin-top:14px">${data.map((d) => `<div class="card" style="margin:0"><h2>届け先：${esc(d.site)}</h2>
+        <div class="grid md-g2" style="margin-top:14px">${data.map((d) => `<div class="card shiftcard sh-${d.sh}" style="margin:0"><h2>${d.sh === 'night' ? '🌙 夜勤' : '☀️ 日勤'}・${esc(d.site)}</h2>
           <table class="t"><thead><tr><th>種類</th><th class="n">数量</th><th class="n">金額</th></tr></thead><tbody>${d.items.map((i) => `<tr><td><span class="tdot" style="background:${App.typeColor(i.id).c}"></span>${esc(i.name)}</td><td class="n">${i.qty}</td><td class="n">${yen(i.amount)}</td></tr>`).join('')}</tbody>
           <tfoot><tr><th>合計</th><th class="n">${d.qty}</th><th class="n">${yen(d.amount)}</th></tr></tfoot></table></div>`).join('')}</div>
         <div class="card"><div class="row"><button class="btn pri" id="pr">印刷・PDF</button><button class="btn" id="xx">Excel出力</button><button class="btn" id="xc">CSV出力</button></div>
@@ -223,8 +242,8 @@
       $('#dt', el).onchange = (e) => { date = e.target.value; watch(); };
       bindCopy(el);
       $('#pr', el).onclick = () => App.printHtml(printHtml(data));
-      const H = ['納品日', '届け先', '種類', '数量', '金額'];
-      const R = data.flatMap((d) => [...d.items.map((i) => [date, d.site, i.name, i.qty, i.amount]), [date, d.site, '合計', d.qty, d.amount]]);
+      const H = ['納品日', '勤務', '届け先', '種類', '数量', '金額'];
+      const R = data.flatMap((d) => [...d.items.map((i) => [date, d.shl, d.site, i.name, i.qty, i.amount]), [date, d.shl, d.site, '合計', d.qty, d.amount]]);
       $('#xx', el).onclick = () => App.run(async () => App.download(await L.xlsx(`発注書_${date}`, H, R), `発注書_${date}.xlsx`));
       $('#xc', el).onclick = () => App.download(new Blob([L.csv(H, R)], { type: 'text/csv' }), `発注書_${date}.csv`);
     };
@@ -538,7 +557,8 @@
         <div class="list">${rows.map((x) => `<div class="it"><span class="grow" style="${x.active ? '' : 'opacity:.5'}">${esc(x.name)}${x.active ? '' : '（無効）'}</span><button class="btn sm" data-rn="${col}:${x.id}">名前変更</button><button class="btn sm" data-tg="${col}:${x.id}:${x.active ? 0 : 1}">${x.active ? '無効化' : '有効化'}</button></div>`).join('')}</div></div>`;
       el.innerHTML = `${head('設定')}
         <form class="card" id="sf"><h2>締切・発注書</h2><div class="grid md-g3">
-          <div><label class="f">当日分の注文・変更・キャンセル締切</label><input type="time" class="input" name="deadline" value="${esc(S.deadline)}" required></div>
+          <div><label class="f">日勤の締切（当日分の注文・変更・キャンセル）</label><input type="time" class="input" name="deadline" value="${esc(S.deadline)}" required></div>
+          <div><label class="f">夜勤の締切（当日分）</label><input type="time" class="input" name="night_deadline" value="${esc(S.night_deadline || '13:00')}" required></div>
           <div><label class="f">自社名（発注書）</label><input class="input" name="company_name" value="${esc(S.company_name || '')}"></div>
           <div><label class="f">お弁当業者名（発注書）</label><input class="input" name="vendor_name" value="${esc(S.vendor_name || '')}"></div>
           <div><label class="f">締切後の連絡先（社員に表示）</label><input class="input" name="contact" value="${esc(S.contact || '')}" placeholder="例：事務所（内線123）"></div>
@@ -554,7 +574,7 @@
           <button class="btn danger" id="init">注文を全部消す</button></div>`;
       $('#sf', el).onsubmit = async (e) => {
         e.preventDefault(); const f = e.target;
-        await App.run(() => Store.saveSettings({ deadline: f.deadline.value, deadline_min: L.toMin(f.deadline.value), company_name: f.company_name.value, vendor_name: f.vendor_name.value, contact: f.contact.value.trim(), close_day: Number(f.close_day.value) }), '保存しました'); render();
+        await App.run(() => Store.saveSettings({ deadline: f.deadline.value, deadline_min: L.toMin(f.deadline.value), night_deadline: f.night_deadline.value, night_deadline_min: L.toMin(f.night_deadline.value), company_name: f.company_name.value, vendor_name: f.vendor_name.value, contact: f.contact.value.trim(), close_day: Number(f.close_day.value) }), '保存しました'); render();
       };
       $('#bk', el).onclick = () => App.run(async () => {
         const [orders, emps, cal] = await Promise.all([Store.allOrders(), Store.employees(true), Store.calendar('2000-01-01', '2100-12-31')]);

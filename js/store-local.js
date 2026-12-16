@@ -10,7 +10,7 @@ window.Store = (() => {
   function seed() {
     const now = L.jst().datetime;
     D = {
-      config: { setup: true, settings: { deadline: '08:30', deadline_min: 510, vendor_name: 'お弁当業者', company_name: '', close_day: 15 }, prices: { 1: 450, 2: 380, 3: 450 } },
+      config: { setup: true, settings: { deadline: '08:30', deadline_min: 510, night_deadline: '13:00', night_deadline_min: 780, vendor_name: 'お弁当業者', company_name: '', close_day: 15 }, prices: { 1: 450, 2: 380, 3: 450 } },
       types: { 1: { code: 'rice', name: 'ご飯付き', sort: 1, active: true }, 2: { code: 'okazu', name: 'おかずのみ', sort: 2, active: true }, 3: { code: 'oomori', name: 'ご飯大盛り', sort: 3, active: true } },
       sites: { 1: { name: '本社', sort: 1, active: true }, 2: { name: '新庄工場', sort: 2, active: true } },
       depts: { 1: { name: '総務部', sort: 1, active: true }, 2: { name: '製造部', sort: 2, active: true }, 3: { name: '品質管理部', sort: 3, active: true }, 4: { name: '包装課', sort: 4, active: true } },

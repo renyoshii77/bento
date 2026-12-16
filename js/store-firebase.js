@@ -105,7 +105,7 @@ window.Store = (() => {
         const cred = await auth.createUserWithEmailAndPassword(emailOf(emp_no), toAuth(password));
         const now = L.jst().datetime; const b = db.batch(); const d = (p) => db.doc(p);
         b.set(d('config/setup'), { at: now });
-        b.set(d('config/settings'), { deadline: '08:30', deadline_min: 510, vendor_name: 'お弁当業者', company_name: company || '', close_day: 15 });
+        b.set(d('config/settings'), { deadline: '08:30', deadline_min: 510, night_deadline: '13:00', night_deadline_min: 780, vendor_name: 'お弁当業者', company_name: company || '', close_day: 15 });
         b.set(d('config/prices'), { 1: 450, 2: 380, 3: 450 });
         [['1', 'rice', 'ご飯付き'], ['2', 'okazu', 'おかずのみ'], ['3', 'oomori', 'ご飯大盛り']].forEach(([id, code, n], i) => b.set(d('types/' + id), { code, name: n, sort: i + 1, active: true }));
         [['1', '本社'], ['2', '新庄工場']].forEach(([id, n], i) => b.set(d('sites/' + id), { name: n, sort: i + 1, active: true }));

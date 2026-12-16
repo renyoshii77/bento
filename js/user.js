@@ -48,7 +48,7 @@
         const act = phoneOrders.filter((o) => o.status === 'active');
         const isToday = aDate === now.date; const picked = act.filter((o) => o.pickup_at).length;
         const sorted = (list) => list.slice().sort((x, y) => (x.pickup_at ? 1 : 0) - (y.pickup_at ? 1 : 0) || String(x.type_id).localeCompare(String(y.type_id)) || String(x.emp).localeCompare(String(y.emp)));
-        const row = (o) => { const c = App.typeColor(o.type_id); return `<div class="it"><span class="tdot" style="background:${c.c}"></span><b class="grow">${esc((em.get(o.emp) || {}).name || o.emp)}</b><span class="small" style="color:${c.d}">${esc(App.type(o.type_id).name)}</span>
+        const row = (o) => { const c = App.typeColor(o.type_id); return `<div class="it"><span class="tdot" style="background:${c.c}"></span><b class="grow one">${esc((em.get(o.emp) || {}).name || o.emp)}${L.shiftOf(o) === 'night' ? ' <span class="chip night">夜勤</span>' : ''}</b><span class="small" style="color:${c.d}">${esc(App.type(o.type_id).name)}</span>
           ${isToday ? (o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未受け取り</span>') : ''}</div>`; };
         const people = `<div class="card"><div class="row between"><h2 style="margin:0">👥 注文した人（${act.length}人）</h2><a class="small" href="#/admin/daily?date=${aDate}">一覧・追加 ›</a>
             ${isToday && act.length ? `<span class="chip ${picked === act.length ? 'pick' : 'warn'}">受け取り ${picked}/${act.length}人</span>` : ''}</div>
@@ -77,16 +77,18 @@
       const act = orders.filter((o) => o.status === 'active');
       const t = act.find((o) => o.date === now.date);
       const upcoming = act.filter((o) => o.date > now.date).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(0, 7);
-      const passed = L.deadlinePassed(now.date, now, dl());
+      let myShift = 'day'; try { myShift = localStorage.getItem('bento_shift') === 'night' ? 'night' : 'day'; } catch (_) {}
+      const S0 = App.M.settings; const passed = L.shiftPassed(now.date, now, S0, myShift);
+      const sTag = (o) => (L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '');
       const banners = [];
       if (t && !t.pickup_at && now.time >= '12:00') banners.push('<div class="alert">お弁当を受け取ったら「受け取りました」を押してください。</div>');
       const nextO = next ? act.find((o) => o.date === next) : null;
       const contact = esc(App.M.settings.contact || '事務所');
-      const todayBody = t ? `<div class="tname" style="margin:10px 0 2px">${esc(App.type(t.type_id).name)}</div><div class="muted small" style="margin-bottom:10px">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</div>
+      const todayBody = t ? `<div class="tname" style="margin:10px 0 2px">${esc(App.type(t.type_id).name)} ${sTag(t)}</div><div class="muted small" style="margin-bottom:10px">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</div>
           ${t.pickup_at ? `<div class="alert info">✔ ${esc(t.pickup_at.slice(11, 16))} に受け取りました</div><button class="btn sm" id="unpk" style="margin-top:8px">間違えて押した時は取り消す</button>` : '<button class="btn pri big" id="pk">✅ 受け取りました</button>'}`
         : !today.orderable ? '<p class="muted" style="margin:10px 0 0">今日はお休みです。</p>'
-        : passed ? `<p style="margin:10px 0 0">今日の分は注文していません（${esc(App.M.settings.deadline)}で締切）。</p><p class="small muted" style="margin:4px 0 0">どうしても必要な場合は <b>${contact}</b> に連絡してください。</p>`
-        : `<p style="margin:10px 0">今日の分はまだ注文していません。締切は <b>${esc(App.M.settings.deadline)}</b> です。</p><a class="btn pri big" href="#/order?quick=today">今日の分を注文する</a>`;
+        : passed ? `<p style="margin:10px 0 0">今日の分は注文していません（${L.shiftLabel(myShift)}は${esc(L.dlText(S0, myShift))}で締切）。</p><p class="small muted" style="margin:4px 0 0">どうしても必要な場合は <b>${contact}</b> に連絡してください。</p>`
+        : `<p style="margin:10px 0">今日の分はまだ注文していません。締切は 日勤 <b>${esc(L.dlText(S0, 'day'))}</b>・夜勤 <b>${esc(L.dlText(S0, 'night'))}</b> です。</p><a class="btn pri big" href="#/order?quick=today">今日の分を注文する</a>`;
       el.innerHTML = `<h1>こんにちは、${esc(App.me.name)}さん</h1>${isAdmin ? '<div id="phoneBox"></div>' : ''}
         <div class="stack">${banners.join('')}</div>
         <div class="card today-big" style="margin-top:14px;${t ? App.tcStyle(t.type_id) : ''}">
@@ -94,10 +96,10 @@
           ${todayBody}
         </div>
         ${next ? `<div class="card"><h2 style="margin:0 0 10px">次の出勤日 ${md(next)}</h2>
-          ${nextO ? `<div class="row"><span class="tdot" style="background:${App.typeColor(nextO.type_id).c};width:16px;height:16px"></span><b style="font-size:1.15rem">${esc(App.type(nextO.type_id).name)}</b><span class="muted small">${esc(App.site(nextO.site_id))}・${yen(nextO.price)}</span></div><p class="small muted" style="margin:6px 0 0">変更・キャンセルは「注文」から（${esc(App.M.settings.deadline)}まで）</p>`
+          ${nextO ? `<div class="row"><span class="tdot" style="background:${App.typeColor(nextO.type_id).c};width:16px;height:16px"></span><b style="font-size:1.15rem">${esc(App.type(nextO.type_id).name)}</b>${sTag(nextO)}<span class="muted small">${esc(App.site(nextO.site_id))}・${yen(nextO.price)}</span></div><p class="small muted" style="margin:6px 0 0">変更・キャンセルは「注文」から（${esc(App.M.settings.deadline)}まで）</p>`
             : `<a class="btn pri big" href="#/order?quick=${next}">${md(next)} の分を注文する</a>`}</div>` : ''}
         <div class="card"><div class="row between"><h2 style="margin:0">今後の注文</h2><a href="#/order" class="small">カレンダーで注文 ›</a></div>
-          <div class="list">${upcoming.filter((o) => o.date !== next).length ? upcoming.filter((o) => o.date !== next).map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow one">${esc(App.type(o.type_id).name)}${o.site_id !== App.me.site_id ? `<span class="muted small">・${esc(App.site(o.site_id))}</span>` : ''}</span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">ほかの予定はありません</p>'}</div></div>`;
+          <div class="list">${upcoming.filter((o) => o.date !== next).length ? upcoming.filter((o) => o.date !== next).map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow one">${esc(App.type(o.type_id).name)}${L.shiftOf(o) === 'night' ? '<span class="muted small">・夜勤</span>' : ''}${o.site_id !== App.me.site_id ? `<span class="muted small">・${esc(App.site(o.site_id))}</span>` : ''}</span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">ほかの予定はありません</p>'}</div></div>`;
       const pk = $('#pk', el); if (pk) pk.onclick = () => App.run(() => L.pickup(App.me, t), '受け取りを記録しました');
       const upk = $('#unpk', el); if (upk) upk.onclick = async () => { if (await App.confirm('受け取りの取り消し', '受け取りチェックを取り消します。', '取り消す', true)) App.run(() => L.unpickup(App.me, t), '受け取りを取り消しました').catch(() => {}); };
       if (isAdmin) { if (!aUnsub) setADate(aDate); else drawPhone(); }
@@ -109,7 +111,9 @@
     const me = App.me; const M = App.M;
     let last = null; try { last = localStorage.getItem('bento_type'); } catch (_) {}
     const act0 = M.types.filter((t) => t.active);
-    const st = { ym: L.jst().ym, site: me.site_id, sel: new Map(), defType: (act0.find((t) => t.id === last) || act0[0]).id, orders: [], done: false };
+    let lastShift = 'day'; try { lastShift = localStorage.getItem('bento_shift') === 'night' ? 'night' : 'day'; } catch (_) {}
+    const st = { ym: L.jst().ym, site: me.site_id, sel: new Map(), defType: (act0.find((t) => t.id === last) || act0[0]).id, shift: lastShift, orders: [], done: false };
+    const S = M.settings;
     if (query.quick && query.quick !== 'today') st.ym = query.quick.slice(0, 7);
     const types = M.types.filter((t) => t.active);
     let cal = {}; let menus = [];
@@ -122,7 +126,8 @@
       const { start, end } = L.monthRange(st.ym); const now = L.jst(); const out = [];
       for (let d = start; d <= end; d = L.addDays(d, 1)) {
         const di = L.dayInfo(d, cal); const mine = st.orders.filter((o) => o.date === d);
-        out.push({ ...di, deadline_passed: L.deadlinePassed(d, now, dl()), order: mine.find((o) => o.status === 'active') || null, cancelled: mine.some((o) => o.status === 'cancelled' && !o.hidden), has_menu: menus.some((m) => m.date_from <= d && m.date_to >= d) });
+        const ord = mine.find((o) => o.status === 'active') || null;
+        out.push({ ...di, deadline_passed: L.shiftPassed(d, now, S, ord ? L.shiftOf(ord) : st.shift), order: ord, cancelled: mine.some((o) => o.status === 'cancelled' && !o.hidden), has_menu: menus.some((m) => m.date_from <= d && m.date_to >= d) });
       }
       return out;
     };
@@ -137,8 +142,8 @@
       const sty = (d) => { const id = d.order ? d.order.type_id : st.sel.get(d.date); return id ? `style="${App.tcStyle(id)}"` : ''; };
       // マスの中は短く（記号は右上の小さい印にして、文字がはみ出ないように）
       const stat = (d) => {
-        if (d.order) return short(d.order.type_id) + (d.order.pickup_at ? '<i class="mk">✓</i>' : '');
-        if (st.sel.has(d.date)) return short(st.sel.get(d.date)) + '<i class="mk sel">★</i>';
+        if (d.order) return short(d.order.type_id) + (d.order.pickup_at ? '<i class="mk">✓</i>' : '') + (L.shiftOf(d.order) === 'night' ? '<i class="mk ng">夜</i>' : '');
+        if (st.sel.has(d.date)) return short(st.sel.get(d.date)) + '<i class="mk sel">★</i>' + (st.shift === 'night' ? '<i class="mk ng">夜</i>' : '');
         if (!d.orderable) return d.day_type === 'public_holiday' ? '祝' : '休';
         if (d.cancelled) return '取消';
         return d.deadline_passed ? (d.date === L.jst().date && d.orderable ? '締切' : '') : '<span class="plus">＋</span>';
@@ -146,30 +151,33 @@
       const step = (n, t) => `<div class="step"><span class="sn">${n}</span>${t}</div>`;
       el.innerHTML = `<h1>お弁当注文</h1>
         <div class="card">
-          ${step(1, 'お弁当を選ぶ')}
+          ${step(1, '勤務を選ぶ')}
+          <div class="seg block2 shiftsel" id="shiftSel">${L.SHIFTS.map(([k, l]) => `<button data-s="${k}" class="${st.shift === k ? 'on' : ''} sh-${k}">${k === 'night' ? '🌙 ' : '☀️ '}${l}<br><small>当日 ${esc(L.dlText(S, k))} 締切</small></button>`).join('')}</div>
+          ${step(2, 'お弁当を選ぶ')}
           <div class="typesel colored big" id="defType">${typeBtns(st.defType)}</div>
-          ${step(2, '注文したい日をタップ')}
+          ${step(3, '注文したい日をタップ')}
           <div class="small muted" style="margin:-4px 0 8px">何日でも続けて選べます。もう一度タップで外れます。注文済みの日をタップすると変更・キャンセル。</div>
           <div class="cal-head"><button class="btn sm" id="prev">‹ 前月</button><div class="ym">${App.ymLabel(st.ym)}</div><button class="btn sm" id="next">翌月 ›</button></div>
           <div class="cal">${'日月火水木金土'.split('').map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${'<div class="day blank"></div>'.repeat(first)}
             ${days.map((d) => `<div class="${cls(d)}" ${sty(d)} data-date="${d.date}" role="button" tabindex="0"><span class="dn">${Number(d.date.slice(8))}</span><span class="st">${stat(d)}</span></div>`).join('')}</div>
-          <div class="legend small">${types.map((t) => { const c = App.typeColor(t.id); return `<span class="chip" style="background:${c.l};color:${c.d};border-color:${c.c}">● ${esc(t.name)}</span>`; }).join('')}<span class="chip hol">休・祝 お休み</span><span class="chip none">✓ 受け取り済み</span><span class="chip none">★ 選択中</span></div>
+          <div class="legend small">${types.map((t) => { const c = App.typeColor(t.id); return `<span class="chip" style="background:${c.l};color:${c.d};border-color:${c.c}">● ${esc(t.name)}</span>`; }).join('')}<span class="chip hol">休・祝 お休み</span><span class="chip none"><b style="background:#2b2f5c;color:#fff;border-radius:4px;padding:0 3px">夜</b> 夜勤</span><span class="chip none">✓ 受け取り済み</span><span class="chip none">★ 選択中</span></div>
           <div class="row between" style="margin-top:12px"><a class="btn sm" href="#/menu">📋 今週・来週のメニュー</a>
             <label class="small row" style="gap:6px">届け先<select class="input" id="site" style="width:auto;min-height:38px">${M.sites.filter((s) => s.active).map((s) => `<option value="${s.id}" ${s.id === st.site ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label></div>
-          <p class="small muted" style="margin:8px 0 0">当日分の締切：<b>${esc(M.settings.deadline)}</b></p>
-          ${st.sel.size ? '' : `<div class="hint">${step(3, '下に出る「注文する」を押して確定')}</div>`}
+          <p class="small muted" style="margin:8px 0 0">当日分の締切：日勤 <b>${esc(L.dlText(S, 'day'))}</b>・夜勤 <b>${esc(L.dlText(S, 'night'))}</b></p>
+          ${st.sel.size ? '' : `<div class="hint">${step(4, '下に出る「注文する」を押して確定')}</div>`}
         </div>
-        ${st.sel.size ? `<div class="orderbar"><div class="grow" style="min-width:0"><b class="nowrap" style="font-size:1.15rem">${st.sel.size}日分</b><div class="small nowrap">合計 ${yen(total)}</div></div><button class="btn sm" id="clearSel">やめる</button><button class="btn pri" id="goConfirm">③ 注文する</button></div>` : ''}`;
+        ${st.sel.size ? `<div class="orderbar"><div class="grow" style="min-width:0"><b class="nowrap" style="font-size:1.15rem">${st.sel.size}日分</b><div class="small nowrap">合計 ${yen(total)}</div></div><button class="btn sm" id="clearSel">やめる</button><button class="btn pri" id="goConfirm">④ 注文する</button></div>` : ''}`;
       bind(days);
     };
 
     const orderDialog = (d) => {
-      const o = d.order; const locked = d.deadline_passed;
-      let type = o.type_id;
+      const o = d.order; const locked = d.deadline_passed; const sh0 = L.shiftOf(o);
+      let type = o.type_id; let shift = sh0;
       App.modal(`${md(d.date)} の注文`, `
-        <div class="row between"><div><div style="font-size:1.2rem;font-weight:700;color:${App.typeColor(o.type_id).d}">${esc(App.type(o.type_id).name)}</div><div class="muted small">届け先：${esc(App.site(o.site_id))}・${yen(o.price)}</div></div>${App.orderChip(o)}</div>
-        ${locked ? `<div class="alert" style="margin-top:12px">締切（${esc(M.settings.deadline)}）を過ぎたため変更・キャンセルできません。必要な場合は${esc(M.settings.contact || '事務所')}に連絡してください。</div>`
-          : `<h3 style="margin-top:16px">種類を変更</h3><div class="typesel colored">${typeBtns(o.type_id)}</div>
+        <div class="row between"><div><div style="font-size:1.2rem;font-weight:700;color:${App.typeColor(o.type_id).d}">${esc(App.type(o.type_id).name)}</div><div class="muted small">${L.shiftLabel(sh0)}・届け先：${esc(App.site(o.site_id))}・${yen(o.price)}</div></div>${App.orderChip(o)}</div>
+        ${locked ? `<div class="alert" style="margin-top:12px">${L.shiftLabel(sh0)}の締切（${esc(L.dlText(S, sh0))}）を過ぎたため変更・キャンセルできません。必要な場合は${esc(M.settings.contact || '事務所')}に連絡してください。</div>`
+          : `<h3 style="margin-top:16px">勤務</h3><div class="seg block2 shiftsel" id="oshift">${L.SHIFTS.map(([k, l]) => `<button data-s="${k}" class="${sh0 === k ? 'on' : ''} sh-${k}">${l}</button>`).join('')}</div>
+             <h3 style="margin-top:16px">種類を変更</h3><div class="typesel colored">${typeBtns(o.type_id)}</div>
              <div class="field" style="margin-top:10px"><label class="f">届け先</label><select class="input" id="osite">${M.sites.filter((s) => s.active).map((s) => `<option value="${s.id}" ${s.id === o.site_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
              <div class="mf"><button class="btn danger" id="ocancel">注文をキャンセル</button><button class="btn pri" id="osave">変更を保存</button></div>`}
         <button class="btn block" id="omenu" style="margin-top:10px">📋 この日のメニューを見る</button>`, {
@@ -177,7 +185,8 @@
           $('#omenu', m).onclick = () => { close(); App.showMenuModal(d.date); };
           if (locked) return;
           $$('.typesel button', m).forEach((b) => b.onclick = () => { type = b.dataset.t; $$('.typesel button', m).forEach((x) => x.classList.toggle('on', x === b)); });
-          $('#osave', m).onclick = async () => { await App.run(() => L.changeOrder(me, o, { type_id: type, site_id: $('#osite', m).value }), '注文を変更しました'); close(); };
+          $$('#oshift button', m).forEach((b) => b.onclick = () => { shift = b.dataset.s; $$('#oshift button', m).forEach((x) => x.classList.toggle('on', x === b)); });
+          $('#osave', m).onclick = async () => { try { await App.run(() => L.changeOrder(me, o, { type_id: type, site_id: $('#osite', m).value, shift }), '注文を変更しました'); close(); } catch (_) {} };
           $('#ocancel', m).onclick = async () => {
             close();
             const reason = await App.prompt('注文のキャンセル', `${md(d.date)} の ${esc(App.type(o.type_id).name)} をキャンセルします。理由（任意）`, { okLabel: 'キャンセルする', danger: true, placeholder: '例：出張のため' });
@@ -190,12 +199,17 @@
       $('#prev', el).onclick = async () => { st.ym = App.addMonth(st.ym, -1); await load(); st.resub(); };
       $('#next', el).onclick = async () => { st.ym = App.addMonth(st.ym, 1); await load(); st.resub(); };
       $('#site', el).onchange = (e) => { st.site = e.target.value; render(); };
+      $$('#shiftSel button', el).forEach((b) => b.onclick = () => {
+        st.shift = b.dataset.s; try { localStorage.setItem('bento_shift', st.shift); } catch (_) {}
+        const now = L.jst(); for (const d of [...st.sel.keys()]) if (L.shiftPassed(d, now, S, st.shift)) st.sel.delete(d); // 締切を過ぎた日は外す
+        render();
+      });
       $$('#defType button', el).forEach((b) => b.onclick = () => { st.defType = b.dataset.t; try { localStorage.setItem('bento_type', st.defType); } catch (_) {} render(); });
       $$('.day[data-date]', el).forEach((n) => n.onclick = () => {
         const d = days.find((x) => x.date === n.dataset.date);
         if (d.order) return orderDialog(d);
         if (!d.orderable) return App.toast(`${md(d.date)} は${d.label}のため注文できません${d.note ? `（${d.note}）` : ''}`, true);
-        if (d.deadline_passed) return App.alertBox(`${md(d.date)} は締め切りました`, `<p>${d.date === L.jst().date ? '本日分' : 'この日'}の注文は <b>${esc(M.settings.deadline)}</b> で締め切りました。アプリからは注文できません。</p><div class="alert">どうしても必要な場合は、<b>${esc(M.settings.contact || '事務所')}</b> に連絡してください。</div>`);
+        if (d.deadline_passed) return App.alertBox(`${md(d.date)} は締め切りました`, `<p>${d.date === L.jst().date ? '本日分' : 'この日'}の${L.shiftLabel(st.shift)}の注文は <b>${esc(L.dlText(S, st.shift))}</b> で締め切りました。アプリからは注文できません。</p><div class="alert">どうしても必要な場合は、<b>${esc(M.settings.contact || '事務所')}</b> に連絡してください。</div>`);
         // 同じお弁当で選んだ日をもう一度タップ → 外す／違うお弁当を選んでからタップ → そのお弁当に変える
         if (st.sel.get(d.date) === st.defType) st.sel.delete(d.date); else st.sel.set(d.date, st.defType);
         render();
@@ -204,13 +218,13 @@
       const gc = $('#goConfirm', el); if (gc) gc.onclick = confirmOrder;
     };
     const confirmOrder = async () => {
-      const items = [...st.sel.entries()].sort().map(([date, type_id]) => ({ date, type_id }));
+      const items = [...st.sel.entries()].sort().map(([date, type_id]) => ({ date, type_id, shift: st.shift }));
       const total = items.reduce((s, i) => s + App.type(i.type_id).price, 0);
-      const ok = await App.confirm('注文内容の確認', `<p>届け先：<b>${esc(App.site(st.site))}</b></p>
+      const ok = await App.confirm('注文内容の確認', `<p>勤務：<b>${st.shift === 'night' ? '🌙 夜勤' : '☀️ 日勤'}</b>　届け先：<b>${esc(App.site(st.site))}</b></p>
         <div class="tablewrap" style="max-height:45vh"><table class="t"><thead><tr><th>日付</th><th>種類</th><th class="n">金額</th></tr></thead><tbody>
         ${items.map((it) => `<tr><td class="nowrap">${md(it.date)}</td><td><span class="tdot" style="background:${App.typeColor(it.type_id).c}"></span>${esc(App.type(it.type_id).name)}</td><td class="n">${yen(App.type(it.type_id).price)}</td></tr>`).join('')}
         </tbody><tfoot><tr><th colspan="2">合計 ${items.length}件</th><th class="n" style="font-size:1.1rem">${yen(total)}</th></tr></tfoot></table></div>
-        <p class="small muted">変更・キャンセルは各日の ${esc(M.settings.deadline)} までできます。</p>`, '注文する');
+        <p class="small muted">変更・キャンセルは各日の ${esc(L.dlText(S, st.shift))} までできます。</p>`, '注文する');
       if (!ok) return;
       let r;
       try { r = await L.placeOrders(me, { emp: me.emp, site_id: st.site, items }); }
@@ -227,7 +241,7 @@
     if (query.quick) {
       const date = query.quick === 'today' ? L.jst().date : query.quick;
       const di = L.dayInfo(date, cal);
-      if (di.orderable && !L.deadlinePassed(date, L.jst(), dl())) st.sel.set(date, st.defType);
+      if (di.orderable && !L.shiftPassed(date, L.jst(), S, st.shift)) st.sel.set(date, st.defType);
     }
     let oUn = null;
     const sub = () => { if (oUn) oUn(); oUn = Store.watchOrdersOfEmp(me.emp, (orders) => { st.orders = orders; render(); }, [st.ym]); };
@@ -269,7 +283,7 @@
         <div class="stat"><div class="k">キャンセル</div><div class="v">${cx.length}<small>件</small></div></div></div>
         ${cx.length ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sm" id="hideAll">🗑 キャンセル分を履歴から消す（${cx.length}件）</button></div>` : ''}
         <div class="list">${rows.length ? rows.map((o) => `<div class="it" style="align-items:flex-start"><span class="tdot" style="margin-top:6px;background:${App.typeColor(o.type_id).c}"></span><div class="nowrap" style="flex:none"><b>${md(o.date)}</b></div>
-          <div class="grow" style="min-width:0"><div class="one"><b>${esc(App.type(o.type_id).name)}</b></div><div class="muted small">${esc(App.site(o.site_id))}・<span class="nowrap">${yen(o.price)}</span></div>
+          <div class="grow" style="min-width:0"><div class="one"><b>${esc(App.type(o.type_id).name)}</b>${L.shiftOf(o) === 'night' ? ' <span class="chip night">夜勤</span>' : ''}</div><div class="muted small">${esc(App.site(o.site_id))}・<span class="nowrap">${yen(o.price)}</span></div>
           ${o.cancel_reason ? `<div class="small muted">キャンセル理由：${esc(o.cancel_reason)}</div>` : ''}
           <details><summary class="small muted" style="cursor:pointer">変更履歴</summary>${(o.log || []).map(logLine).join('')}</details>
           ${o.status === 'cancelled' ? `<button class="btn sm" data-hide="${esc(o.id)}" style="margin-top:6px;white-space:nowrap">🗑 消す</button>` : ''}</div>
@@ -307,7 +321,7 @@
     const render = () => {
       const { start, end } = L.closePeriod(ym, cdUser()); const now = L.jst(); const u = App.me;
       const act = all.filter((o) => o.status === 'active' && o.date >= start && o.date <= end);
-      const passed = (o) => L.deadlinePassed(o.date, now, dl());
+      const passed = (o) => L.shiftPassed(o.date, now, App.M.settings, L.shiftOf(o));
       const conf = act.filter(passed); const plan = act.filter((o) => !passed(o));
       const mm = new Map(); for (const o of all.filter((x) => x.status === 'active')) { const k = L.periodOf(o.date, cdUser()); const x = mm.get(k) || { ym: k, cnt: 0, amount: 0 }; x.cnt++; x.amount += o.price; mm.set(k, x); }
       const monthly = [...mm.values()].sort((a, b) => (a.ym < b.ym ? -1 : 1)).slice(-12); const max = Math.max(1, ...monthly.map((m) => m.amount));

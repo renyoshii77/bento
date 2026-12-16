@@ -35,8 +35,11 @@ service cloud.firestore {
     function pad(n) { return n < 10 ? '0' + string(n) : string(n); }
     function today() { return string(jst().year()) + '-' + pad(jst().month()) + '-' + pad(jst().day()); }
     function nowMin() { return jst().hours() * 60 + jst().minutes(); }
-    function deadlineMin() { return get(/databases/$(db)/documents/config/settings).data.deadline_min; }
-    function beforeDeadline(d) { return d > today() || (d == today() && nowMin() < deadlineMin()); }
+    function settingsData() { return get(/databases/$(db)/documents/config/settings).data; }
+    // 夜勤は別の締切（未設定なら13:00）
+    function deadlineMin(shift) { let s = settingsData(); return shift == 'night' ? (('night_deadline_min' in s) ? s.night_deadline_min : 780) : s.deadline_min; }
+    function shiftOf(o) { return ('shift' in o) ? o.shift : 'day'; }
+    function beforeDeadline(d, shift) { return d > today() || (d == today() && nowMin() < deadlineMin(shift)); }
     function weekend(d) {
       let p = d.split('-');
       let days = int(timestamp.date(int(p[0]), int(p[1]), int(p[2])).toMillis() / 86400000);
@@ -93,8 +96,9 @@ service cloud.firestore {
         && request.resource.data.emp == myEmp()
         && id == myEmp() + '_' + request.resource.data.date
         && request.resource.data.status == 'active'
+        && shiftOf(request.resource.data) in ['day', 'night']
         && request.resource.data.pickup_at == null
-        && beforeDeadline(request.resource.data.date)
+        && beforeDeadline(request.resource.data.date, shiftOf(request.resource.data))
         && orderable(request.resource.data.date)
         && priceOk(request.resource.data));
       allow update: if isAdmin() || (active()
@@ -102,7 +106,7 @@ service cloud.firestore {
         && request.resource.data.date == resource.data.date
         && (
           // 締切前の変更・キャンセル・再注文
-          (beforeDeadline(resource.data.date) && resource.data.pickup_at == null && request.resource.data.pickup_at == null
+          (beforeDeadline(resource.data.date, shiftOf(resource.data)) && beforeDeadline(resource.data.date, shiftOf(request.resource.data)) && resource.data.pickup_at == null && request.resource.data.pickup_at == null
             && (request.resource.data.status == 'cancelled' || (orderable(resource.data.date) && priceOk(request.resource.data))))
           ||
           // 当日の受け取りチェック（未チェックの注文だけ）

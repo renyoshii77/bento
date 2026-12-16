@@ -40,6 +40,13 @@ const L = {
     const wd = L.weekday(date); const we = wd === 0 || wd === 6;
     return { date, day_type: we ? 'holiday' : 'work', orderable: !we, note: '', registered: false, label: we ? '休日' : '出勤日' };
   },
+  // 勤務（日勤・夜勤）。夜勤は締切が別（初期値13:00）
+  SHIFTS: [['day', '日勤'], ['night', '夜勤']],
+  shiftOf(o) { return (o && o.shift) === 'night' ? 'night' : 'day'; },
+  shiftLabel(s) { return s === 'night' ? '夜勤' : '日勤'; },
+  dlMin(S, shift) { return shift === 'night' ? (S.night_deadline_min ?? 780) : S.deadline_min; },
+  dlText(S, shift) { return String(shift === 'night' ? (S.night_deadline || '13:00') : S.deadline).replace(/^0/, ''); },
+  shiftPassed(date, now, S, shift) { return L.deadlinePassed(date, now, L.dlMin(S, shift)); },
   deadlinePassed(date, now, deadlineMin) {
     if (date < now.date) return true;
     if (date > now.date) return false;
@@ -73,7 +80,8 @@ const L = {
     const existing = new Map((await Store.ordersOfEmp(emp, [...new Set(dates.map((d) => d.slice(0, 7)))])).map((o) => [o.date, o]));
     for (const it of items) {
       if (!L.isValidDate(it.date)) throw L.err(`日付が不正です：${it.date}`);
-      if (!isAdmin && L.deadlinePassed(it.date, now, M.settings.deadline_min)) throw L.err(`${it.date} は締切（${M.settings.deadline}）を過ぎています。必要な場合は${M.settings.contact || '事務所'}に連絡してください`);
+      const sh = it.shift === 'night' ? 'night' : 'day';
+      if (!isAdmin && L.shiftPassed(it.date, now, M.settings, sh)) throw L.err(`${it.date} の${L.shiftLabel(sh)}は締切（${L.dlText(M.settings, sh)}）を過ぎています。必要な場合は${M.settings.contact || '事務所'}に連絡してください`);
       const di = L.dayInfo(it.date, cal);
       if (!isAdmin && !di.orderable) throw L.err(`${it.date} は${di.label}のため注文できません`);
       const ex = existing.get(it.date);
@@ -85,10 +93,11 @@ const L = {
       const t = M.types.find((x) => x.id === String(it.type_id));
       const ex = existing.get(it.date);
       const action = me.emp === emp ? '注文' : '管理者が追加';
-      const base = { emp, date: it.date, ym: it.date.slice(0, 7), hidden: false, site_id: String(site_id), type_id: String(it.type_id), price: t.price, status: 'active', cancel_reason: null, cancelled_at: null, pickup_at: null, pickup_by: null, updated_at: now.datetime };
+      const base = { emp, date: it.date, ym: it.date.slice(0, 7), hidden: false, shift: it.shift === 'night' ? 'night' : 'day', site_id: String(site_id), type_id: String(it.type_id), price: t.price, status: 'active', cancel_reason: null, cancelled_at: null, pickup_at: null, pickup_by: null, updated_at: now.datetime };
       try {
-        if (ex) await Store.updateOrder(ex.id, { ...base, log: [...(ex.log || []), L.logEntry(me, action, { to: t.name })] }); // キャンセル後の再注文
-        else await Store.createOrder(`${emp}_${it.date}`, { ...base, created_at: now.datetime, created_by: me.emp, log: [L.logEntry(me, action, { to: t.name })] });
+        const to = `${t.name}（${L.shiftLabel(base.shift)}）`;
+        if (ex) await Store.updateOrder(ex.id, { ...base, log: [...(ex.log || []), L.logEntry(me, action, { to })] }); // キャンセル後の再注文
+        else await Store.createOrder(`${emp}_${it.date}`, { ...base, created_at: now.datetime, created_by: me.emp, log: [L.logEntry(me, action, { to })] });
         done.push({ ...base, type_name: t.name });
       } catch (e) { failed.push(`${it.date}（${e.message}）`); }
     }
@@ -96,25 +105,26 @@ const L = {
     return { created: done, total: done.reduce((s, o) => s + o.price, 0) };
   },
 
-  async changeOrder(me, o, { type_id, site_id, reason }) {
+  async changeOrder(me, o, { type_id, site_id, shift, reason }) {
     const M = await Store.master(); const now = L.jst();
     const admin = me.role === 'admin';
     if (o.status !== 'active') throw L.err('キャンセル済みの注文です');
     if (o.pickup_at) throw L.err('受け取り済みの注文は変更できません');
-    if (!admin && L.deadlinePassed(o.date, now, M.settings.deadline_min)) throw L.err('締切を過ぎているため変更できません。管理者に連絡してください');
+    const sh0 = L.shiftOf(o); const sh1 = shift ? (shift === 'night' ? 'night' : 'day') : sh0;
+    if (!admin && (L.shiftPassed(o.date, now, M.settings, sh0) || L.shiftPassed(o.date, now, M.settings, sh1))) throw L.err('締切を過ぎているため変更できません。管理者に連絡してください');
     const t = M.types.find((x) => x.id === String(type_id || o.type_id));
     const before = M.types.find((x) => x.id === o.type_id);
     const sb = M.sites.find((s) => s.id === o.site_id); const sa = M.sites.find((s) => s.id === String(site_id || o.site_id));
     await Store.updateOrder(o.id, {
-      type_id: t.id, site_id: sa.id, price: t.price, updated_at: now.datetime,
-      log: [...(o.log || []), L.logEntry(me, me.emp === o.emp ? '変更' : '管理者が変更', { from: `${before ? before.name : ''}（${sb ? sb.name : ''}）`, to: `${t.name}（${sa.name}）`, reason: reason || null })],
+      type_id: t.id, site_id: sa.id, shift: sh1, price: t.price, updated_at: now.datetime,
+      log: [...(o.log || []), L.logEntry(me, me.emp === o.emp ? '変更' : '管理者が変更', { from: `${before ? before.name : ''}（${sb ? sb.name : ''}・${L.shiftLabel(sh0)}）`, to: `${t.name}（${sa.name}・${L.shiftLabel(sh1)}）`, reason: reason || null })],
     });
   },
 
   async cancelOrder(me, o, reason) {
     const M = await Store.master(); const now = L.jst();
     if (o.status !== 'active') throw L.err('既にキャンセル済みです');
-    if (me.role !== 'admin' && L.deadlinePassed(o.date, now, M.settings.deadline_min)) throw L.err('締切を過ぎているためキャンセルできません。管理者に連絡してください');
+    if (me.role !== 'admin' && L.shiftPassed(o.date, now, M.settings, L.shiftOf(o))) throw L.err('締切を過ぎているためキャンセルできません。管理者に連絡してください');
     if (me.role !== 'admin' && o.pickup_at) throw L.err('受け取り済みの注文はキャンセルできません');
     await Store.updateOrder(o.id, { status: 'cancelled', cancelled_at: now.datetime, cancel_reason: reason || null, updated_at: now.datetime, log: [...(o.log || []), L.logEntry(me, me.emp === o.emp ? 'キャンセル' : '管理者がキャンセル', { reason: reason || null })] });
   },
