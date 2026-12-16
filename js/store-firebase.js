@@ -315,16 +315,25 @@ window.Store = (() => {
     async deleteMenu(m) { return wrap(async () => { await Promise.all([...Array(m.chunks).keys()].map((i) => db.doc(`menu_chunks/${m.id}_${i}`).delete())); await db.doc('menus/' + m.id).delete(); await bump('menu_rev'); settingsCache = null; menuList = null; blobs.delete(m.id); }); },
     async menuBlob(m) {
       if (blobs.has(m.id)) return blobs.get(m.id);
+      // メニュー表の画像（個人の情報ではない）はスマホに保存して、2回目からはダウンロードしない
+      const key = `/__menu_cache/${pid()}/${m.id}`; const store = async () => { try { return await caches.open('bento-menu-img'); } catch (_) { return null; } };
       const p = (async () => {
-        const part = async (i) => {
-          const r = db.doc(`menu_chunks/${m.id}_${i}`);
-          try { const c = await r.get({ source: 'cache' }); if (c.exists) return c.data().data; } catch (_) {}
-          return (await r.get()).data().data;
-        };
+        const cs = await store();
+        if (cs) { try { const hit = await cs.match(key); if (hit) return await hit.blob(); } catch (_) {} }
+        const part = async (i) => (await db.doc(`menu_chunks/${m.id}_${i}`).get()).data().data;
         const b64 = (await Promise.all([...Array(m.chunks).keys()].map(part))).join('');
         const bin = atob(b64); const u = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-        return new Blob([u], { type: m.mime });
+        const blob = new Blob([u], { type: m.mime });
+        if (cs) {
+          try {
+            await cs.put(key, new Response(blob, { headers: { 'content-type': m.mime || 'application/octet-stream' } }));
+            // もう一覧にない（消された・古い）メニューの画像は消す
+            const live = new Set((menuList || []).map((x) => `/__menu_cache/${pid()}/${x.id}`)); live.add(key);
+            for (const r of await cs.keys()) { const path = new URL(r.url).pathname; if (!live.has(path)) await cs.delete(r); }
+          } catch (_) {}
+        }
+        return blob;
       })();
       blobs.set(m.id, p); p.catch(() => blobs.delete(m.id));
       return p;
