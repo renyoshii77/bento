@@ -50,5 +50,16 @@ const now = jst.toISOString().slice(0, 19).replace('T', ' ');
     const e = (await db.collection('employees').get()).docs.map((d) => d.data());
     console.log('社員: 全', e.length, '人／パスワード登録済み', e.filter((x) => !x.pending).length, '人／無効', e.filter((x) => x.active === false).length, '人／管理者', e.filter((x) => x.role === 'admin').length, '人／メニュー担当', e.filter((x) => x.menu_editor).length, '人');
   }
+  // ⑤ 1人の状態を調べる（名前は出さない）
+  if (process.env.INSPECT_EMP) {
+    const d = await db.doc('employees/' + process.env.INSPECT_EMP).get(); const x = d.data() || {};
+    console.log('調査:', JSON.stringify({ exists: d.exists, active: x.active, pending: x.pending, role: x.role, has_uid: !!x.uid, needs_profile: x.needs_profile, menu_editor: x.menu_editor, created_at: x.created_at, updated_at: x.updated_at, keys: Object.keys(x).sort() }));
+    const l = await db.doc('login/' + process.env.INSPECT_EMP).get(); console.log('ログイン情報:', JSON.stringify({ exists: l.exists, pending: (l.data() || {}).pending, has_email: !!(l.data() || {}).email }));
+    if (x.uid) { const a = await db.doc('auth/' + x.uid).get(); console.log('本人の鍵:', a.exists ? 'あり' : 'なし'); }
+    const os = (await db.collection('orders').where('emp', '==', process.env.INSPECT_EMP).get()).docs.map((o) => o.data());
+    console.log('注文:', os.map((o) => `${o.date} ${o.status} 作成${o.created_at || ''} 更新${o.updated_at || ''}`).join(' / '));
+    const all = (await db.collection('employees').get()).docs.map((e) => e.data()).filter((e) => e.active !== true);
+    console.log('有効でない人の数:', all.length, ' activeの値:', JSON.stringify(all.map((e) => e.active)), ' 更新日時:', JSON.stringify(all.map((e) => e.updated_at)));
+  }
   process.exit(0);
 })().catch((e) => { console.error('失敗:', e.message); process.exit(1); });

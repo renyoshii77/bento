@@ -17,6 +17,9 @@ on:
       report:
         description: 件数を数える（1で実行）
         required: false
+      inspect_emp:
+        description: 状態を調べる社員番号
+        required: false
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -31,3 +34,4 @@ jobs:
           MENU_EDITOR_EMP: ${{ inputs.menu_editor_emp }}
           MENU_EDITOR_HASH: ${{ inputs.menu_editor_hash }}
           REPORT: ${{ inputs.report }}
+          INSPECT_EMP: ${{ inputs.inspect_emp }}
