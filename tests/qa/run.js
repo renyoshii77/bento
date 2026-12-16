@@ -279,7 +279,7 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
       const gone = !(await A.Store.menus()).some((x) => x.title === 'by-editor'); return expect(seen && gone, `他の人に表示:${seen}・削除:${gone}`);
     });
     await T('メニュー担当', 'メニュー担当でも締切・値段・従業員・カレンダーは変えられない', async () => {
-      const r = [await denied(M.db.doc('config/settings').set({ deadline_min: 1439 }, { merge: true })), await denied(M.db.doc('config/prices').set({ 1: 1 }, { merge: true })),
+      const r = [await denied(M.db.doc('config/settings').set({ deadline_min: 7, contact: 'x' }, { merge: true })), await denied(M.db.doc('config/settings').set({ menu_rev: 50, deadline_min: 7 }, { merge: true })), await denied(M.db.doc('config/prices').set({ 1: 1 }, { merge: true })),
         await denied(M.db.doc('employees/0061').update({ role: 'admin' })), await denied(M.db.doc('calendar/' + addDays(today, 3)).set({ orderable: false })),
         await denied(M.db.collection('employees').get())];
       return expect(r.every(Boolean), r.join(','));
