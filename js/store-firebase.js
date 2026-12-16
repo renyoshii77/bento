@@ -223,6 +223,14 @@ window.Store = (() => {
         empCache = null; return { added: n, skipped: list.length - n };
       });
     },
+    // 部署をまとめて変更 [{ id, dept_id }]
+    async setDepts(list) {
+      return wrap(async () => {
+        const now = L.jst().datetime;
+        for (let i = 0; i < list.length; i += 400) { const b = db.batch(); list.slice(i, i + 400).forEach((x) => b.update(db.doc('employees/' + x.id), { dept_id: x.dept_id || null, updated_at: now })); await b.commit(); }
+        empCache = null;
+      });
+    },
     // 退職者などの削除（過去の注文は残る）
     async deleteEmployee(e) {
       return wrap(async () => { const b = db.batch(); b.delete(db.doc('employees/' + e.id)); b.delete(db.doc('login/' + e.id)); if (e.uid) b.delete(db.doc('auth/' + e.uid)); await b.commit(); empCache = null; });

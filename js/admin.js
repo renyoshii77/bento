@@ -126,18 +126,25 @@
             const exist = new Set((await Store.employees(true)).map((x) => x.id));
             const ok = list.filter((x) => !x.errors.length && !exist.has(x.emp_no));
             const newDepts = [...new Set(list.filter((x) => x.dept_name && !x.dept_id).map((x) => x.dept_name))];
+            const emap = new Map((await Store.employees()).map((e) => [e.id, e]));
+            const upd = list.filter((x) => !x.errors.length && exist.has(x.emp_no) && x.dept_name && (!x.dept_id || (emap.get(x.emp_no) || {}).dept_id !== x.dept_id));
             $('#pv', m).innerHTML = `<p><b>${list.length}行</b>：新しく登録 <b>${ok.length}人</b>／登録済みで飛ばす ${list.filter((x) => exist.has(x.emp_no)).length}人／エラー ${list.filter((x) => x.errors.length).length}行</p>
               <div class="tablewrap" style="max-height:40vh"><table class="t"><thead><tr><th>行</th><th>社員番号</th><th>氏名</th><th>部署</th><th>権限</th><th>状態</th></tr></thead><tbody>
               ${list.map((x) => `<tr><td>${x.line}</td><td>${esc(x.emp_no)}</td><td>${esc(x.name)}${x.alias ? `<div class="small muted">${esc(x.alias)}</div>` : ''}</td><td>${x.dept_id ? esc(App.dept(x.dept_id)) : `<span class="muted">${esc(x.dept_name || '−')}</span>`}</td><td>${x.role === 'admin' ? '管理者' : '一般'}</td><td>${x.errors.length ? `<span class="chip cancel">${esc(x.errors.join('・'))}</span>` : exist.has(x.emp_no) ? '<span class="chip none">登録済み</span>' : '<span class="chip ok">新規</span>'}</td></tr>`).join('')}</tbody></table></div>
               ${newDepts.length ? `<label class="check" style="margin-top:10px"><input type="checkbox" id="mkd" checked> 名簿にある部署 ${newDepts.length}件（${esc(newDepts.join('・'))}）も部署として登録する</label>` : ''}
-              <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok" ${ok.length ? '' : 'disabled'}>${ok.length}人を登録する</button></div>`;
+              ${upd.length ? `<label class="check" style="margin-top:6px"><input type="checkbox" id="upd" checked> 登録済みの ${upd.length}人の部署も、名簿どおりに入れ直す</label>` : ''}
+              <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok" ${ok.length || upd.length ? '' : 'disabled'}>${ok.length ? `${ok.length}人を登録する` : '部署を入れ直す'}</button></div>`;
             $('[data-a=no]', m).onclick = () => close();
             $('[data-a=ok]', m).onclick = async () => {
               if (newDepts.length && $('#mkd', m) && $('#mkd', m).checked) {
                 await App.run(async () => { let id = Math.max(0, ...App.M.depts.map((d) => Number(d.id) || 0)); for (const [i, n] of newDepts.entries()) await Store.saveMaster('depts', String(++id), { name: n, sort: App.M.depts.length + i + 1, active: true }); App.M = await Store.master(true); });
                 ok.forEach((x) => { if (!x.dept_id && x.dept_name) x.dept_id = (App.M.depts.find((d) => d.name === x.dept_name) || {}).id || null; });
               }
-              const r = await App.run(() => Store.createEmployees(ok)); close(); await App.alertBox('一括登録しました', `${r.added}人を登録しました。<br>各自に、URLと社員番号を伝えてください。ログイン画面の「はじめての方はこちら」から本人がパスワードを登録します。`); done(); };
+              upd.forEach((x) => { if (!x.dept_id && x.dept_name) x.dept_id = (App.M.depts.find((d) => d.name === x.dept_name) || {}).id || null; });
+              const doUpd = upd.length && $('#upd', m) && $('#upd', m).checked ? upd.filter((x) => x.dept_id) : [];
+              if (doUpd.length) await App.run(() => Store.setDepts(doUpd.map((x) => ({ id: x.emp_no, dept_id: x.dept_id }))));
+              const r = ok.length ? await App.run(() => Store.createEmployees(ok)) : { added: 0 };
+              if (!ok.length) { close(); App.toast(`${doUpd.length}人の部署を入れ直しました`); return done(); } close(); await App.alertBox('一括登録しました', `${r.added}人を登録しました。<br>各自に、URLと社員番号を伝えてください。ログイン画面の「はじめての方はこちら」から本人がパスワードを登録します。`); done(); };
           } catch (err) { $('#pv', m).innerHTML = `<div class="alert err">${esc(err.message)}</div>`; }
         };
       },
@@ -271,7 +278,7 @@
 
   // ================= 従業員 =================
   P['/admin/employees'] = async (el) => {
-    let showOff = false; let q = ''; let fd = ''; let fs = '';
+    let showOff = false; let q = ''; let fd = ''; let fs = ''; const picked = new Set();
     const render = async () => {
       const all = (await Store.employees()).sort((a, b) => (b.active - a.active) || String(a.id).localeCompare(String(b.id)));
       const qk = L.nameKey(q);
@@ -284,17 +291,32 @@
           <select class="input" id="fs"><option value="">状態：すべて</option><option value="pending" ${fs === 'pending' ? 'selected' : ''}>パスワード未登録</option><option value="done" ${fs === 'done' ? 'selected' : ''}>登録済み</option><option value="admin" ${fs === 'admin' ? 'selected' : ''}>管理者だけ</option></select>
           <label class="check"><input type="checkbox" id="off" ${showOff ? 'checked' : ''}> 無効も表示</label></div>
         <p class="small muted" style="margin:8px 0 0"><b>${rows.length}人</b>（うちパスワード未登録 ${rows.filter((e) => e.pending).length}人）</p>
-        <div class="list mlist">${rows.map((e) => `<div class="it" style="${e.active ? '' : 'opacity:.55'};flex-wrap:wrap"><div class="grow" style="min-width:0"><div class="one"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.id)}</span>${e.role === 'admin' ? ' <span class="chip warn">管理者</span>' : ''}</div>
+        <div class="bulk"><label class="check"><input type="checkbox" id="pall" ${rows.length && rows.every((e) => picked.has(e.id)) ? 'checked' : ''}> 表示中を全部選ぶ</label>
+          <span class="grow small"><b id="pcount">${picked.size}人</b> 選択中</span>
+          <select class="input" id="bd" style="width:auto;min-height:40px"><option value="">部署を選ぶ</option>${App.M.depts.filter((d) => d.active).map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}<option value="-">（未設定にする）</option></select>
+          <button class="btn sm pri" id="bset" ${picked.size ? '' : 'disabled'}>選んだ人の部署を変更</button></div>
+        <div class="list mlist">${rows.map((e) => `<div class="it" style="${e.active ? '' : 'opacity:.55'};flex-wrap:wrap"><input type="checkbox" class="pk" data-pk="${esc(e.id)}" ${picked.has(e.id) ? 'checked' : ''} style="width:22px;height:22px;flex:none"><div class="grow" style="min-width:0"><div class="one"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.id)}</span>${e.role === 'admin' ? ' <span class="chip warn">管理者</span>' : ''}</div>
           <div class="small muted one">${esc(App.dept(e.dept_id) || '部署未設定')}・${esc(App.site(e.site_id))}${e.alias ? `・${esc(e.alias)}` : ''}</div></div>
           <div style="flex:none">${e.active ? (e.pending ? '<span class="chip none">未登録</span>' : '<span class="chip ok">登録済</span>') : '<span class="chip hol">無効</span>'}</div>
           <div class="row" style="width:100%;gap:6px;margin-top:6px"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button><button class="btn sm danger" data-rm="${esc(e.id)}">削除</button>`}</div></div>`).join('') || '<p class="muted">該当する人はいません</p>'}</div>
-        <div class="tablewrap mtable" style="margin-top:10px"><table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
-        ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}${e.alias ? `<div class="small muted">${esc(e.alias)}</div>` : ''}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
+        <div class="tablewrap mtable" style="margin-top:10px"><table class="t"><thead><tr><th></th><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
+        ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td><input type="checkbox" class="pk" data-pk="${esc(e.id)}" ${picked.has(e.id) ? 'checked' : ''} style="width:20px;height:20px"></td><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}${e.alias ? `<div class="small muted">${esc(e.alias)}</div>` : ''}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
           <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}</td><td>${e.active ? (e.pending ? '<span class="chip none">パスワード未登録</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>
           <td class="nowrap"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button><button class="btn sm danger" data-rm="${esc(e.id)}">削除</button>`}</td></tr>`).join('')}</tbody></table></div>
         <p class="small muted">無効化するとログインできなくなります（過去の注文は残ります）。無効にした人は「削除」で一覧から消せます（注文の記録は残ります）。</p></div>`;
       let tq; $('#q', el).oninput = (e) => { clearTimeout(tq); tq = setTimeout(async () => { q = e.target.value; await render(); const i = $('#q', el); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
       $('#fd', el).onchange = (e) => { fd = e.target.value; render(); };
+      // チェックしても画面を作り直さない（スクロール位置がずれないように）
+      const sync = () => { $('#pcount', el).textContent = picked.size + '人'; $('#bset', el).disabled = !picked.size; $$('.pk', el).forEach((x) => { x.checked = picked.has(x.dataset.pk); }); $('#pall', el).checked = rows.length > 0 && rows.every((r) => picked.has(r.id)); };
+      $$('.pk', el).forEach((c) => c.onchange = () => { if (c.checked) picked.add(c.dataset.pk); else picked.delete(c.dataset.pk); sync(); });
+      $('#pall', el).onchange = (e) => { rows.forEach((r) => (e.target.checked ? picked.add(r.id) : picked.delete(r.id))); sync(); };
+      $('#bset', el).onclick = async () => {
+        const d = $('#bd', el).value; if (!d) return App.toast('変更先の部署を選んでください', true);
+        const label = d === '-' ? '未設定' : App.dept(d);
+        if (!await App.confirm('部署をまとめて変更', `選んだ ${picked.size}人の部署を「${esc(label)}」にします。`, '変更する')) return;
+        await App.run(() => Store.setDepts([...picked].map((id) => ({ id, dept_id: d === '-' ? null : d }))), `${picked.size}人の部署を変更しました`);
+        picked.clear(); render();
+      };
       $('#fs', el).onchange = (e) => { fs = e.target.value; render(); };
       $('#off', el).onchange = (e) => { showOff = e.target.checked; render(); };
       $('#add', el).onclick = () => form(null);

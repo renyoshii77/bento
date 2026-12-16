@@ -65,6 +65,7 @@ window.Store = (() => {
       return this.login(e.emp_no, pw);
     },
     async createEmployees(list) { let n = 0; const now = L.jst().datetime; for (const x of list) { if (D.employees[x.emp_no]) continue; D.employees[x.emp_no] = { emp_no: x.emp_no, name: x.name, role: x.role, dept_id: x.dept_id || null, site_id: '1', needs_profile: true, active: true, pending: true, must_change: false, created_at: now, updated_at: now }; n++; } save(); return { added: n, skipped: list.length - n }; },
+    async setDepts(list) { list.forEach((x) => { if (D.employees[x.id]) D.employees[x.id].dept_id = x.dept_id || null; }); save(); },
     async deleteEmployee(e) { delete D.employees[e.id]; delete D.pw[e.id]; save(); },
     async deleteAllOrders() { const n = Object.keys(D.orders).length; D.orders = {}; save(); return n; },
     async allOrders() { return list('orders'); },

@@ -272,3 +272,4 @@ details.site{border:0;background:#f6f9f7;box-shadow:inset 0 0 0 1px #e6ece9;bord
 .t th.amt,.t td.amt{background:#eef6f2;color:var(--pri-d,#0a4d39);font-weight:800}
 .t td.amt{font-size:1.1rem}
 .amtb{font-size:1.35rem;font-weight:800;color:var(--pri-d,#0a4d39)}
+.bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:#f3f7f5;border:1px solid #e1e9e5}
