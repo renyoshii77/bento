@@ -59,6 +59,7 @@
 
   // ================= 日別注文者一覧 =================
   P['/admin/daily'] = async (el, query) => {
+    App.M = await Store.master(true); // 部署・届け先の最新を読み直す
     const f = { date: query.date || L.jst().date, site: query.site || '', dept: '', type: '', q: '', unpicked: query.unpicked || '' };
     const em = await empMap(); let orders = []; let unsub = null;
     el.innerHTML = `${head('日別注文者一覧', '<button class="btn pri sm" id="addO">＋ 注文を追加</button>')}
@@ -66,7 +67,7 @@
       <div class="card"><div class="grid md-g3">
         <div><label class="f">日付</label><input type="date" class="input" id="f_date" value="${f.date}"></div>
         <div><label class="f">届け先</label><select class="input" id="f_site">${siteOpts(f.site, 'すべて')}</select></div>
-        <div><label class="f">部署</label><select class="input" id="f_dept"><option value="">すべて</option>${App.M.depts.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div>
+        <div><label class="f">部署</label><select class="input" id="f_dept"><option value="">すべて</option>${App.M.depts.filter((d) => d.active).map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div>
         <div><label class="f">種類</label><select class="input" id="f_type"><option value="">すべて</option>${App.M.types.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>
         <div><label class="f">氏名・社員番号で検索</label><input class="input" id="f_q" placeholder="例：山田"></div></div>
         <div class="row" style="margin-top:8px"><label class="check"><input type="checkbox" id="f_unpicked" ${f.unpicked ? 'checked' : ''}> 未受け取り者のみ</label><span class="grow"></span><button class="btn sm" id="xc">CSV出力</button><button class="btn sm" id="xx">Excel出力</button></div></div>
@@ -233,6 +234,7 @@
 
   // ================= 月別集計（給与控除） =================
   P['/admin/monthly'] = async (el) => {
+    App.M = await Store.master(true); // 部署・届け先の最新を読み直す
     const cd = () => App.M.settings.close_day ?? 15;
     let ym = L.periodOf(L.addDays(L.jst().date, -10), cd()); let group = 'employee'; let fdept = ''; // 締め日から10日間は締めたばかりの月を表示
     const render = async () => {
@@ -254,7 +256,7 @@
       el.innerHTML = `${head('月別集計（給与控除）')}
         <div class="card"><div class="row between"><div class="row" style="flex-wrap:nowrap"><button class="btn sm" id="pv">‹</button><div class="center" style="min-width:0"><b style="font-size:1.1rem">${Number(ym.slice(5))}月分</b><div class="small muted nowrap">${md(start)}〜${md(end)}</div></div><button class="btn sm" id="nx">›</button></div>
           <div class="row"><button class="btn sm" id="xc">CSV出力</button><button class="btn sm pri" id="xx">Excel出力</button></div></div>
-          <div class="filters" style="margin-top:10px"><select class="input" id="fdept"><option value="">部署：すべて</option>${App.M.depts.map((d) => `<option value="${d.id}" ${fdept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="-" ${fdept === '-' ? 'selected' : ''}>部署：未設定</option></select></div>
+          <div class="filters" style="margin-top:10px"><select class="input" id="fdept"><option value="">部署：すべて</option>${App.M.depts.filter((d) => d.active || d.id === fdept).map((d) => `<option value="${d.id}" ${fdept === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="-" ${fdept === '-' ? 'selected' : ''}>部署：未設定</option></select></div>
           <div class="pill-tabs" style="margin-top:10px">${[['employee', '従業員別'], ['department', '部署別'], ['site', '届け先別']].map(([k, l]) => `<button data-g="${k}" class="${k === group ? 'on' : ''}">${l}</button>`).join('')}</div>
           <div class="grid g3 msum" style="margin-top:12px"><div class="stat"><div class="k">人数</div><div class="v">${rows.filter((r) => r.total).length}<small>人</small></div></div>
             <div class="stat"><div class="k">注文</div><div class="v">${rows.reduce((t, r) => t + r.total, 0)}<small>個</small></div></div>
@@ -278,13 +280,14 @@
 
   // ================= 従業員 =================
   P['/admin/employees'] = async (el) => {
+    App.M = await Store.master(true); // 部署・届け先の最新を読み直す
     let showOff = false; let q = ''; let fd = ''; let fs = '';
     const render = async () => {
       const all = (await Store.employees()).sort((a, b) => (b.active - a.active) || String(a.id).localeCompare(String(b.id)));
       const qk = L.nameKey(q);
       const rows = all.filter((e) => (showOff || e.active) && (!q || `${e.id}${L.nameKey(e.name)}${L.nameKey(e.alias || '')}`.includes(qk))
         && (!fd || (fd === '-' ? !e.dept_id : e.dept_id === fd)) && (!fs || (fs === 'pending' ? e.pending : fs === 'admin' ? e.role === 'admin' : !e.pending)));
-      const deptOpts = `<option value="">部署：すべて</option>${App.M.depts.map((d) => `<option value="${d.id}" ${fd === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="-" ${fd === '-' ? 'selected' : ''}>部署：未設定</option>`;
+      const deptOpts = `<option value="">部署：すべて</option>${App.M.depts.filter((d) => d.active || d.id === fd).map((d) => `<option value="${d.id}" ${fd === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}<option value="-" ${fd === '-' ? 'selected' : ''}>部署：未設定</option>`;
       el.innerHTML = `${head('従業員', '<button class="btn sm" id="imp">📥 Excelで一括登録</button><button class="btn pri sm" id="add">＋ 新規登録</button>')}
         <div class="card"><div class="filters"><input class="input" id="q" placeholder="氏名・社員番号で検索" value="${esc(q)}">
           <select class="input" id="fd">${deptOpts}</select>

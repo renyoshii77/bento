@@ -340,7 +340,7 @@
 
   // ================= 部署・届け先（最初のログイン時／マイページから変更） =================
   P['/profile'] = async (el) => {
-    const M = App.M; const u = App.me; const first = !!u.needs_profile;
+    App.M = await Store.master(true); const M = App.M; const u = App.me; const first = !!u.needs_profile;
     const opt = (list, cur) => list.filter((x) => x.active).map((x) => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
     el.innerHTML = `<h1>${first ? 'はじめに選んでください' : '部署・届け先の変更'}</h1><form class="card" id="pf" style="max-width:480px">
       ${first ? `<div class="alert info" style="margin-bottom:12px">${esc(u.name)}さん、ようこそ。自分の部署と、いつもお弁当を受け取る場所を選んでください。</div>` : ''}
