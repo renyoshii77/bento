@@ -46,7 +46,7 @@ window.Store = (() => {
     me() { return me; },
     async reloadMe() { me = { ...clone(D.employees[me.emp]), emp: me.emp }; return me; },
     async login(empNo, pw) {
-      const e = D.employees[L.empNo(empNo)];
+      const e = D.employees[L.empNoAlts(empNo).find((k) => D.employees[k])];
       if (e && e.pending) throw L.err('まだパスワードが登録されていません。下の「はじめての方はこちら」から登録してください');
       if (!e || D.pw[e.emp_no] !== h(pw)) throw L.err('社員番号またはパスワードが正しくありません');
       if (!e.active) throw L.err('このアカウントは無効化されています');
@@ -56,7 +56,7 @@ window.Store = (() => {
     async logout() { try { localStorage.removeItem(KEY + '_me'); } catch (_) {} me = null; userCbs.forEach((cb) => cb(null)); },
     async publicLists() { const f = (c) => list(c).filter((x) => x.active); return { sites: f('sites'), depts: f('depts') }; },
     async register(empNo, name, pw, prof = {}) {
-      const e = D.employees[L.empNo(empNo)];
+      const e = D.employees[L.empNoAlts(empNo).find((k) => D.employees[k])];
       if (!e) throw L.err('この社員番号は登録されていません。管理者に確認してください');
       if (!e.pending) throw L.err('この社員番号は既にパスワード登録済みです。忘れた場合は管理者に「パスワード再登録」を頼んでください');
       const k = (s) => L.nameKey(s);

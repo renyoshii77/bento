@@ -50,8 +50,10 @@ const L = {
   // ---------- 注文操作（Store を通して保存） ----------
   logEntry(me, action, extra = {}) { return { at: L.jst().datetime, by: me.name, action, ...extra }; },
 
-  // 社員番号のそろえ方：全角→半角、数字だけなら先頭の0を取る（0294 → 294）
-  empNo(s) { const t = String(s || '').normalize('NFKC').trim().toUpperCase(); return /^\d+$/.test(t) ? String(Number(t)) : t; },
+  // 社員番号のそろえ方：全角→半角、数字だけなら4桁にそろえる（294・00294 → 0294）
+  empNo(s) { const t = String(s || '').normalize('NFKC').trim().toUpperCase(); return /^\d+$/.test(t) ? String(Number(t)).padStart(4, '0') : t; },
+  // ログイン時に探す候補（4桁・0なし・入力そのまま）。前に別の書き方で登録した人も入れるように
+  empNoAlts(s) { const raw = String(s || '').trim(); const t = raw.normalize('NFKC').toUpperCase(); return [...new Set([L.empNo(raw), /^\d+$/.test(t) ? String(Number(t)) : t, raw])].filter(Boolean); },
   // 名前の照合用：スペース・大文字小文字・アクセント記号（ベトナム語など）を無視する
   // カタカナとひらがな、全角と半角も同じ扱い。「・」や「.」なども無視
   nameKey(s) {

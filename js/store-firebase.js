@@ -46,8 +46,8 @@ window.Store = (() => {
     me() { return me; },
     async reloadMe() { const e = await db.doc('employees/' + me.emp).get(); me = { ...e.data(), emp: e.id }; return me; },
     async login(empNo, pw) {
-      empNo = L.empNo(empNo);
-      const l = await db.doc('login/' + empNo).get();
+      let l = null;
+      for (const k of L.empNoAlts(empNo)) { l = await db.doc('login/' + k).get(); if (l.exists) { empNo = k; break; } }
       if (!l.exists) throw L.err('社員番号またはパスワードが正しくありません');
       if (l.data().pending || !l.data().email) throw L.err('まだパスワードが登録されていません。下の「はじめての方はこちら」から登録してください');
       const tries = [toAuth(pw)]; if (String(pw).length >= 8) tries.push(pw); // 以前の形式のパスワードにも対応
@@ -65,8 +65,8 @@ window.Store = (() => {
       return { sites: f(s), depts: f(d) };
     },
     async register(empNo, name, pw, prof = {}) {
-      empNo = L.empNo(empNo);
-      const l = await db.doc('login/' + empNo).get();
+      let l = null;
+      for (const k of L.empNoAlts(empNo)) { l = await db.doc('login/' + k).get(); if (l.exists) { empNo = k; break; } }
       if (!l.exists) throw L.err('この社員番号は登録されていません。管理者に確認してください');
       if (!l.data().pending) throw L.err('この社員番号は既にパスワード登録済みです。忘れた場合は管理者に「パスワード再登録」を頼んでください');
       let cred; registering = true;
