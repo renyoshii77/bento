@@ -37,7 +37,8 @@ window.Store = (() => {
       if (window.FIREBASE_EMULATOR) { auth.useEmulator(`http://${window.FIREBASE_EMULATOR}:9099`, { disableWarnings: true }); db.useEmulator(window.FIREBASE_EMULATOR, 8080); }
       // ログインはアプリ（タブ）を閉じるまで。次に開いた時は必ずパスワードを聞く
       try { await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); } catch (_) {}
-      try { await db.enablePersistence({ synchronizeTabs: true }); } catch (_) {} // 2回目以降はスマホに残したデータですぐ表示
+      // 注文・従業員などのデータはスマホに残さない（アプリを閉じたら消える）。前の版で残した分は、ここで消す
+      try { await db.clearPersistence(); } catch (_) {}
     },
     async needsSetup() { return !(await db.doc('config/setup').get()).exists; },
     onUser(cb) {
