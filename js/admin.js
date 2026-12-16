@@ -308,7 +308,7 @@
           if (!data.name) return App.toast('氏名を入力してください', true);
           if (e) { if (e.id === App.me.emp && data.role !== 'admin') return App.toast('自分の管理者権限は外せません', true); await App.run(() => Store.updateEmployee(e.id, data), '保存しました'); close(); }
           else {
-            const no = $('#no', m).value.trim(); if (!/^[A-Za-z0-9_-]+$/.test(no)) return App.toast('社員番号は英数字で入力してください', true);
+            const no = L.empNo($('#no', m).value); if (!/^[A-Za-z0-9_-]+$/.test(no)) return App.toast('社員番号は英数字で入力してください', true);
             await App.run(() => Store.createEmployee({ ...data, emp_no: no })); close(); await App.alertBox('登録しました', `${esc(data.name)} さんに、URLと社員番号（${esc(no)}）を伝えてください。<br>本人がログイン画面の「はじめての方はこちら」から、社員番号と氏名で自分のパスワードを登録します。`);
           }
           render();

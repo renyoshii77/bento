@@ -50,6 +50,8 @@ const L = {
   // ---------- 注文操作（Store を通して保存） ----------
   logEntry(me, action, extra = {}) { return { at: L.jst().datetime, by: me.name, action, ...extra }; },
 
+  // 社員番号のそろえ方：全角→半角、数字だけなら先頭の0を取る（0294 → 294）
+  empNo(s) { const t = String(s || '').normalize('NFKC').trim().toUpperCase(); return /^\d+$/.test(t) ? String(Number(t)) : t; },
   // 名前の照合用：スペース・大文字小文字・アクセント記号（ベトナム語など）を無視する
   // カタカナとひらがな、全角と半角も同じ扱い。「・」や「.」なども無視
   nameKey(s) {
@@ -293,7 +295,7 @@ const L = {
     const cNo = ci(/社員番号/); const cNm = H.findIndex((c) => /氏名|名前/.test(c) && !/ローマ|別/.test(c)); const cAl = ci(/ローマ|別の書き方|別名|英語/); const cRl = ci(/権限/);
     const seen = new Set();
     return rows.slice(hi + 1).filter((r) => r.some((c) => String(c).trim())).map((r, i) => {
-      const no = String(r[cNo] || '').trim(); const name = String(r[cNm] || '').trim().replace(/　/g, ' ');
+      const no = L.empNo(r[cNo]); const name = String(r[cNm] || '').trim().replace(/　/g, ' ');
       const role = cRl >= 0 && /管理/.test(r[cRl] || '') ? 'admin' : 'user'; const errors = [];
       if (!/^[A-Za-z0-9_-]+$/.test(no)) errors.push('社員番号は英数字'); if (!name) errors.push('氏名がない');
       if (seen.has(no)) errors.push('表の中で重複'); seen.add(no);
