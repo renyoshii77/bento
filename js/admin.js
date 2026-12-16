@@ -499,7 +499,7 @@
       App.M = await Store.master(true); const M = App.M;
       const box = (col, label, rows, hint) => `<div class="card"><h2 style="margin:0 0 4px">${label}<span class="muted small">（${rows.filter((x) => x.active).length}件）</span></h2><p class="small muted" style="margin:0 0 10px">${hint}</p>
         <div class="list">${rows.map((x) => `<div class="it"><span class="grow one" style="${x.active ? '' : 'opacity:.5'}"><b>${esc(x.name)}</b>${x.active ? '' : '（使わない）'}</span>
-          <button class="btn sm" data-rn="${col}:${x.id}">名前変更</button><button class="btn sm" data-tg="${col}:${x.id}:${x.active ? 0 : 1}">${x.active ? '使わない' : '使う'}</button></div>`).join('') || '<p class="muted">まだありません</p>'}</div>
+          <button class="btn sm" data-rn="${col}:${x.id}">名前変更</button><button class="btn sm" data-tg="${col}:${x.id}:${x.active ? 0 : 1}">${x.active ? '使わない' : '使う'}</button>${x.active ? '' : `<button class="btn sm danger" data-del="${col}:${x.id}">削除</button>`}</div>`).join('') || '<p class="muted">まだありません</p>'}</div>
         <div class="field" style="margin-top:12px"><label class="f">${label}を追加（1行に1つ、まとめて入れられます）</label><textarea class="input" id="add_${col}" rows="3" placeholder="${col === 'depts' ? '例：\n包装課\n製剤課' : '例：\n本社\n新庄工場'}"></textarea></div>
         <div class="row" style="justify-content:flex-end">${col === 'depts' ? '<button class="btn sm" id="roster">名簿の部署をまとめて入れる</button>' : ''}<button class="btn pri" data-add="${col}">追加する</button></div></div>`;
       el.innerHTML = `${head('部署・届け先')}
@@ -518,6 +518,15 @@
       const ro = $('#roster', el); if (ro) ro.onclick = () => { $('#add_depts', el).value = ROSTER.filter((n) => !M.depts.some((d) => d.name === n)).join('\n'); $('#add_depts', el).focus(); };
       $$('[data-rn]', el).forEach((b) => b.onclick = async () => { const [col, id] = b.dataset.rn.split(':'); const cur = M[col].find((x) => x.id === id); const n = await App.prompt('名前の変更', '新しい名前', { required: true, value: cur && cur.name }); if (n) { await App.run(() => Store.saveMaster(col, id, { name: n }), '変更しました'); render(); } });
       $$('[data-tg]', el).forEach((b) => b.onclick = async () => { const [col, id, v] = b.dataset.tg.split(':'); await App.run(() => Store.saveMaster(col, id, { active: v === '1' }), '変更しました'); render(); });
+      $$('[data-del]', el).forEach((b) => b.onclick = async () => {
+        const [col, id] = b.dataset.del.split(':'); const x = M[col].find((r) => r.id === id);
+        const emps = await Store.employees(true); const used = emps.filter((e) => (col === 'depts' ? e.dept_id : e.site_id) === id).length;
+        if (col === 'sites' && used) return App.toast(`${used}人の「いつもの届け先」になっているため削除できません。先に従業員の届け先を変えてください`, true);
+        const msg = `「${esc(x.name)}」を削除します。` + (used ? `<br><b>${used}人</b>がこの${col === 'depts' ? '部署' : '届け先'}になっています。削除するとその人は「未設定」になります。` : '');
+        if (!await App.confirm('削除', msg, '削除する', true)) return;
+        await App.run(async () => { if (used && col === 'depts') await Store.setDepts(emps.filter((e) => e.dept_id === id).map((e) => ({ id: e.id, dept_id: null }))); await Store.deleteMaster(col, id); }, '削除しました');
+        render();
+      });
     };
     await render();
   };

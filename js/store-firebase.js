@@ -126,6 +126,7 @@ window.Store = (() => {
       mc = { sites: docs(sites).sort(sort), depts: docs(depts).sort(sort), types: docs(types).sort(sort).map((t) => ({ ...t, price: prices[t.id] ?? 0 })), settings: st.data() || { deadline: '08:30', deadline_min: 510 } };
       mAt = Date.now(); return mc;
     },
+    async deleteMaster(col, id) { return wrap(async () => { await db.doc(`${col}/${id}`).delete(); mc = null; }); },
     async saveMaster(col, id, data) { return wrap(async () => { await db.doc(`${col}/${id}`).set(data, { merge: true }); mc = null; }); },
     async saveSettings(data) { return wrap(async () => { await db.doc('config/settings').set(data, { merge: true }); mc = null; }); },
     async setPrice(typeId, price) { return wrap(async () => { await db.doc('config/prices').set({ [typeId]: price }, { merge: true }); mc = null; }); },

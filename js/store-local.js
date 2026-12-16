@@ -79,6 +79,7 @@ window.Store = (() => {
       const sort = (a, b) => (a.sort || 0) - (b.sort || 0) || Number(a.id) - Number(b.id);
       return { sites: list('sites').sort(sort), depts: list('depts').sort(sort), types: list('types').sort(sort).map((t) => ({ ...t, price: D.config.prices[t.id] ?? 0 })), settings: clone(D.config.settings) };
     },
+    async deleteMaster(col, id) { delete D[col][id]; save(); },
     async saveMaster(col, id, data) { D[col][id] = { ...(D[col][id] || {}), ...clone(data) }; save(); },
     async saveSettings(data) { Object.assign(D.config.settings, data); save(); },
     async setPrice(id, price) { D.config.prices[id] = price; save(); },
