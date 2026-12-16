@@ -267,7 +267,8 @@
         const k = r.key; const e = em.get(k) || {};
         const label = group === 'employee' ? [k, e.name || k, App.dept(e.dept_id)] : group === 'department' ? [App.dept(k) || '（未設定）'] : [App.site(k)];
         return { ...r, label };
-      }).sort((a, b) => String(a.label[0]).localeCompare(String(b.label[0])));
+      }).filter((r) => r.total > 0) // キャンセルだけで注文が0回の人は出さない（控除するものがないため）
+        .sort((a, b) => String(a.label[0]).localeCompare(String(b.label[0])));
       const lead = { employee: ['社員番号', '氏名', '部署'], department: ['部署'], site: ['届け先'] }[group];
       const H = [...lead, '利用金額（控除額）', '合計回数', ...types.map((t) => `${t.name}回数`), 'キャンセル件数', '未受け取り件数'];
       const R = rows.map((r) => [...r.label, r.amount, r.total, ...r.by, r.cancelled, r.unpicked]);
@@ -280,7 +281,7 @@
             <div class="stat"><div class="k">注文</div><div class="v">${rows.reduce((t, r) => t + r.total, 0)}<small>個</small></div></div>
             <div class="stat pri"><div class="k">合計金額</div><div class="v" style="font-size:1.15rem">${yen(rows.reduce((t, r) => t + r.amount, 0))}</div></div></div>
           <div class="list mlist">${rows.length ? rows.map((r) => `<div class="it"><div class="grow" style="min-width:0"><div class="one"><b>${esc(group === 'employee' ? r.label[1] : r.label[0])}</b>${group === 'employee' ? `<span class="muted small">　${esc(r.label[0])}・${esc(r.label[2] || '')}</span>` : ''}</div>
-            <div class="small muted">${types.map((t, i) => `<span class="nowrap"><span class="tdot" style="display:inline-block;width:8px;height:8px;background:${App.typeColor(t.id).c}"></span> ${esc(t.name)} ${r.by[i]}</span>`).join('　')}${r.cancelled ? `　<span class="nowrap">キャンセル ${r.cancelled}</span>` : ''}</div></div>
+            <div class="small muted">${types.map((t, i) => `<span class="nowrap"><span class="tdot" style="display:inline-block;width:8px;height:8px;background:${App.typeColor(t.id).c}"></span> ${esc(t.name)} ${r.by[i]}</span>`).join('　')}</div></div>
             <div style="text-align:right;flex:none"><b class="amtb">${yen(r.amount)}</b><div class="small muted">${r.total}回</div></div></div>`).join('') : '<p class="muted">データがありません</p>'}</div>
           <div class="tablewrap mtable"><table class="t"><thead><tr>${H.map((h, i) => `<th class="${i >= lead.length ? 'n' : ''}${i === lead.length ? ' amt' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
           ${R.map((r) => `<tr>${r.map((v, i) => i === lead.length ? `<td class="n amt">${yen(v)}</td>` : `<td class="${i >= lead.length ? 'n' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${H.length}" class="muted center">データがありません</td></tr>`}</tbody></table></div>
