@@ -70,7 +70,7 @@
       try { if (!localStorage.getItem('bento_nk_fix3')) Store.fixNameKeys().then(() => localStorage.setItem('bento_nk_fix3', '1')).catch(() => {}); } catch (_) {}
       // 古い注文への「月」の印付けは完了済み。新しい端末で全件を読み直さないよう、自動実行はやめた
       // 1日1回：古いメニュー表を消す
-      try { if (localStorage.getItem('bento_menu_clean') !== now.date) Store.cleanupMenus(60).then(() => localStorage.setItem('bento_menu_clean', now.date)).catch(() => {}); } catch (_) {}
+      try { if (localStorage.getItem('bento_menu_clean') !== now.date) Store.cleanupMenus(21).then(() => localStorage.setItem('bento_menu_clean', now.date)).catch(() => {}); } catch (_) {}
       // 会社カレンダーが2か月先まで入っていなければ知らせる
       Store.calendarLastDate().then((last) => {
         if (last && last >= L.addDays(now.date, 60)) return;

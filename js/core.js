@@ -106,7 +106,7 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/17 17:40',
+  VERSION: '12/18 7:30',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   diag() { const d = document.getElementById('diag'); if (d) d.innerHTML = `版 ${App.VERSION}<br>${(window.__T ? __T.m : []).map(([k, ms]) => `${k} ${(ms / 1000).toFixed(1)}秒`).join('<br>')}`; },
   async start() {

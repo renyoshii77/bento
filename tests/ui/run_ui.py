@@ -134,12 +134,12 @@ with sync_playwright() as p:
     def s126():
         pg, errs = start(b)
         pg.evaluate("""async()=>{ const t=L.jst().date; const bl=new Blob(['x'],{type:'image/png'});
-          await Store.uploadMenu({date_from:L.addDays(t,-100),date_to:L.addDays(t,-94),title:'old'},bl); await Store.uploadMenu({date_from:t,date_to:L.addDays(t,6),title:'now'},bl);
+          await Store.uploadMenu({date_from:L.addDays(t,-28),date_to:L.addDays(t,-22),title:'old'},bl); await Store.uploadMenu({date_from:L.addDays(t,-20),date_to:L.addDays(t,-14),title:'recent'},bl); await Store.uploadMenu({date_from:t,date_to:L.addDays(t,6),title:'now'},bl);
           for (const d of Object.keys(await Store.calendar('2000-01-01','2100-12-31'))) await Store.setCalendarDay(d,null);
           localStorage.removeItem('bento_menu_clean'); }""")
         go(pg, '/admin/settings', 300); go(pg, '/home', 1500)
         titles = pg.evaluate("async()=>(await Store.menus()).map(m=>m.title)")
-        rec('古いメニュー表は自動で消え、今週分は残る', 'old' not in titles and 'now' in titles, titles)
+        rec('3週間より前のメニュー表は自動で消え、それより新しいものと今週分は残る', 'old' not in titles and 'recent' in titles and 'now' in titles, titles)
         rec('会社カレンダー未登録の知らせが出る', '会社カレンダー' in pg.locator('#calWarn').inner_text())
         rec('ここまでエラーなし（メニュー・カレンダー）', not errs, '; '.join(errs[:2])); pg.close()
     section('メニュー・カレンダー', s126)
