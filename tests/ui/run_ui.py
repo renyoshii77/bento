@@ -9,8 +9,13 @@ R = []
 def rec(name, ok, detail=''):
     R.append((name, ok, detail)); print(('✔' if ok else '✖'), name, ('— ' + str(detail)) if detail else '', flush=True)
 
+DEVICE = os.environ.get('DEVICE')  # 例: 'Pixel 7'（Androidのスマホを再現）
 def start(b, who='tA', vw=(390, 844)):
-    pg = b.new_page(viewport={'width': vw[0], 'height': vw[1]}); errs = []
+    if DEVICE:
+        d = dict(p.devices[DEVICE]); pg = b.new_context(**d).new_page()
+    else:
+        pg = b.new_page(viewport={'width': vw[0], 'height': vw[1]})
+    errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(BASE + '/?test'); pg.wait_for_timeout(800)
     pg.evaluate("()=>{try{Store.reset()}catch(e){}; try{localStorage.removeItem('bento_menu_clean')}catch(e){}}"); pg.reload(); pg.wait_for_timeout(800)
@@ -27,7 +32,7 @@ with sync_playwright() as p:
     # 1. 全画面：開いてボタンを押してもエラーが出ない・横にはみ出さない
     for who, pages in [('tA', ['/home','/order','/menu','/mypage','/history','/pickup','/profile','/password','/admin','/admin/daily','/admin/sheet','/admin/monthly','/admin/employees','/admin/calendar','/admin/menus','/admin/depts','/admin/settings']),
                        ('tU', ['/home','/order','/menu','/mypage','/history','/pickup','/profile','/password'])]:
-        for vw in [(360, 740), (390, 844), (1366, 768)]:
+        for vw in ([(0, 0)] if DEVICE else [(360, 740), (390, 844), (1366, 768)]):
             pg, errs = start(b, who, vw)
             if who == 'tA':
                 pg.evaluate("async(x)=>{ await Store.createEmployee({emp_no:'0999',name:x,alias:x,role:'user',site_id:'1'},'abcd').catch(()=>{}); const t=L.jst().date; await L.placeOrders(Store.me(),{emp:'0999',site_id:'1',items:[{date:t,type_id:'1'},{date:L.addDays(t,1),type_id:'2',shift:'night'}],adminOverride:true}).catch(()=>{}); }", XSS)
@@ -46,7 +51,7 @@ with sync_playwright() as p:
                     except Exception: pass
                     pg.wait_for_timeout(150); close_modals(pg)
                     if pg.evaluate("()=>location.hash") != '#' + path: go(pg, path, 400)
-            tag = f"{'管理者' if who == 'tA' else '一般'} {vw[0]}px"
+            tag = f"{'管理者' if who == 'tA' else '一般'} {DEVICE or str(vw[0]) + 'px'}"
             rec(f'{tag}：全画面でボタンを押してもエラーなし', not errs, f'{pressed}個押した ' + '; '.join(errs[:2]))
             rec(f'{tag}：横にはみ出す画面なし', not over, ','.join(over))
             if who == 'tA': rec(f'{tag}：名前に仕込んだスクリプトが動かない', pg.evaluate("()=>window.__x||0") == 0)
@@ -95,6 +100,8 @@ with sync_playwright() as p:
     # 3. 注文ボタンの連打で確認画面も注文も1つだけ
     def s95():
         pg, errs = start(b, 'tU'); go(pg, '/order', 900)
+        oneline = pg.evaluate("()=>[...document.querySelectorAll('#defType button')].every(b=>{const n=[...b.childNodes].find(x=>x.nodeType===3&&x.textContent.trim()); if(!n) return true; const r=document.createRange(); r.selectNodeContents(n); const rs=[...r.getClientRects()].map(x=>Math.round(x.top)); return new Set(rs).size<=1;})")
+        rec('お弁当の名前（ご飯大盛りなど）が1段に収まる', oneline)
         cells = pg.locator('.day[data-date]'); picked = False
         for i in range(cells.count()):
             try:

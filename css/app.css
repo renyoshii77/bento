@@ -312,3 +312,8 @@ details.site{border:0;background:#f6f9f7;box-shadow:inset 0 0 0 1px #e6ece9;bord
 .shiftblock .phitem span,.shiftblock .phitem b{color:inherit!important}
 .shifthead .tag.sh-day{background:#f2b705;color:#3a2a00}
 .shifthead .tag.sh-night{background:#8d93ff;color:#14173a}
+/* 幅の狭いスマホ（Galaxy S9+ など）でも お弁当の名前・見出しが2段に割れないように */
+.typesel button{white-space:nowrap;letter-spacing:-.02em}
+.typesel.big button{font-size:clamp(.8rem,4.1vw,1rem)}
+.typesel:not(.big) button{font-size:clamp(.72rem,3.6vw,.85rem)}
+@media (max-width:360px){h1{font-size:1.3rem}}
