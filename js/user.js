@@ -32,14 +32,12 @@
   // ================= ホーム =================
   P['/home'] = async (el) => {
     const now = L.jst();
-    // 管理者は社員名簿を最初から並行して読む（読み終わるまで画面を待たせない）
-    const empP = App.me.role === 'admin' ? Store.employees().catch(() => []) : null;
     const cal = await Store.calendar(now.date, L.addDays(now.date, 20));
     const today = L.dayInfo(now.date, cal);
     let next = null; for (let i = 1; i <= 20; i++) { const d = L.addDays(now.date, i); if (L.dayInfo(d, cal).orderable) { next = d; break; } }
     // 管理者はホームの一番上に「業者に伝える数」と「注文した人・受け取り」を表示（日付を切り替えられる）
     const isAdmin = App.me.role === 'admin';
-    let calWarn = ''; let aDate = now.date; let phoneOrders = null; let aUnsub = null; let em = new Map(); const openSites = new Set();
+    let calWarn = ''; let aDate = now.date; let phoneOrders = null; let aUnsub = null; let em = new Map(); let emP = null; const openSites = new Set();
     const drawPhone = () => {
       const b = $('#phoneBox', el); if (!b || !App.phoneCard) return;
       if (phoneOrders && window.__mark) __mark('注文した人の一覧');
@@ -51,7 +49,7 @@
         const act = phoneOrders.filter((o) => o.status === 'active');
         const isToday = aDate === now.date; const picked = act.filter((o) => o.pickup_at).length;
         const sorted = (list) => list.slice().sort((x, y) => (x.pickup_at ? 1 : 0) - (y.pickup_at ? 1 : 0) || String(x.type_id).localeCompare(String(y.type_id)) || String(x.emp).localeCompare(String(y.emp)));
-        const row = (o) => { const c = App.typeColor(o.type_id); return `<div class="it"><span class="tdot" style="background:${c.c}"></span><b class="grow one">${esc((em.get(o.emp) || {}).name || o.emp)}${L.shiftOf(o) === 'night' ? ' <span class="chip night">夜勤</span>' : ''}</b><span class="small" style="color:${c.d}">${esc(App.type(o.type_id).name)}</span>
+        const row = (o) => { const c = App.typeColor(o.type_id); return `<div class="it"><span class="tdot" style="background:${c.c}"></span><b class="grow one">${esc(App.personOf(em, o).name)}${L.shiftOf(o) === 'night' ? ' <span class="chip night">夜勤</span>' : ''}</b><span class="small" style="color:${c.d}">${esc(App.type(o.type_id).name)}</span>
           ${isToday ? (o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未受け取り</span>') : ''}</div>`; };
         const people = `<div class="card"><div class="row between"><h2 style="margin:0">👥 注文した人（${act.length}人）</h2><a class="small" href="#/admin/daily?date=${aDate}">一覧・追加 ›</a>
             ${isToday && act.length ? `<span class="chip ${picked === act.length ? 'pick' : 'warn'}">受け取り ${picked}/${act.length}人</span>` : ''}</div>
@@ -65,11 +63,10 @@
     };
     const setADate = (d) => {
       aDate = d; phoneOrders = null; if (aUnsub) aUnsub();
-      aUnsub = Store.watchOrdersByDate(aDate, (o) => { if (d === aDate) { phoneOrders = o; drawPhone(); } });
+      aUnsub = Store.watchOrdersByDate(aDate, (o) => { if (d === aDate) { phoneOrders = o; drawPhone(); if (App.needEmp(o) && !em.size && !emP) emP = Store.employees().then((l) => { em = new Map(l.map((e) => [e.id, e])); drawPhone(); }).catch(() => {}); } });
       drawPhone();
     };
     if (isAdmin) {
-      if (!em.size) em = new Map((await empP).map((e) => [e.id, e]));
       try { if (!localStorage.getItem('bento_nk_fix3')) Store.fixNameKeys().then(() => localStorage.setItem('bento_nk_fix3', '1')).catch(() => {}); } catch (_) {}
       // 古い注文への「月」の印付けは完了済み。新しい端末で全件を読み直さないよう、自動実行はやめた
       // 1日1回：古いメニュー表を消す

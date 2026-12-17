@@ -34,11 +34,14 @@
   App.phoneCard = phoneCard; App.bindCopy = bindCopy;
   async function empMap() { return new Map((await Store.employees()).map((e) => [e.id, e])); }
   const empName = (em, id) => (em.get(id) || {}).name || id;
+  // 注文に書いてある名前・部署を使う（古い注文で無い時だけ名簿から）
+  const personOf = (em, o) => em.get(o.emp) || (o.emp_name ? { id: o.emp, emp_no: o.emp, name: o.emp_name, dept_id: o.dept_id || null } : { name: o.emp, emp_no: o.emp });
+  const needEmp = (list) => list.some((o) => !o.emp_name);
+  App.personOf = personOf; App.needEmp = needEmp;
 
   // ================= ダッシュボード（リアルタイム） =================
   P['/admin'] = async (el, query) => {
     let date = query.date || L.jst().date; let unsub = null;
-    const em = await empMap();
     const block = (list) => {
       const act = list.filter((o) => o.status === 'active'); const picked = act.filter((o) => o.pickup_at).length;
       const box = (k, v, cls = '', sty = '') => `<div class="stat ${cls}" style="${sty}"><div class="k">${k}</div><div class="v">${v}</div></div>`;
@@ -70,14 +73,14 @@
     };
     const go = (d) => { date = d; if (unsub) unsub(); unsub = Store.watchOrdersByDate(date, draw); };
     App.watch(() => unsub && unsub());
-    go(date); void em;
+    go(date);
   };
 
   // ================= 日別注文者一覧 =================
   P['/admin/daily'] = async (el, query) => {
     App.M = await Store.master(true); // 部署・届け先の最新を読み直す
     const f = { date: query.date || L.jst().date, shift: query.shift || '', site: query.site || '', dept: '', type: '', q: '', unpicked: query.unpicked || '', showcx: '' };
-    const em = await empMap(); let orders = []; let unsub = null;
+    let em = new Map(); let emP = null; let orders = []; let unsub = null;
     el.innerHTML = `${head('日別注文者一覧', '<button class="btn pri sm" id="addO">＋ 注文を追加</button>')}
       <div class="alert info small" style="margin-bottom:12px">締切後に事務所へ連絡があった注文は「＋ 注文を追加」で入れてください。取消は各行の「取消」から。業者に伝える数と月の集計にそのまま反映されます。</div>
       <div class="card"><div class="grid md-g3">
@@ -91,7 +94,7 @@
       <div class="card"><div id="sum" class="small muted" style="margin-bottom:8px"></div><div class="tablewrap" id="tbl"></div></div>`;
     const rows = () => {
       const n = (s) => String(s || '').replace(/[\s　]/g, '');
-      return orders.map((o) => ({ ...o, e: em.get(o.emp) || { name: o.emp, emp_no: o.emp } }))
+      return orders.map((o) => ({ ...o, e: personOf(em, o) }))
         .filter((o) => (!f.shift || L.shiftOf(o) === f.shift) && (!f.site || o.site_id === f.site) && (!f.dept || o.e.dept_id === f.dept) && (!f.type || o.type_id === f.type) && (!f.unpicked || (o.status === 'active' && !o.pickup_at)) && (f.showcx || o.status === 'active') && (!f.q || n(o.e.name).includes(n(f.q)) || String(o.emp).includes(f.q)))
         .sort((a, b) => (a.status < b.status ? -1 : a.status > b.status ? 1 : L.shiftOf(a).localeCompare(L.shiftOf(b)) || String(a.emp).localeCompare(String(b.emp))));
     };
@@ -116,7 +119,7 @@
       if (a === 'log') App.modal('注文の履歴', (o.log || []).map(App.logLine).join('<hr style="border:0;border-top:1px solid var(--line)">') || '履歴なし');
     };
     const read = () => { for (const k of Object.keys(f)) { const i = $(`#f_${k}`, el); if (i) f[k] = i.type === 'checkbox' ? (i.checked ? '1' : '') : i.value; } };
-    const watch = () => { if (unsub) unsub(); unsub = Store.watchOrdersByDate(f.date, (o) => { orders = o; draw(); }); };
+    const watch = () => { if (unsub) unsub(); unsub = Store.watchOrdersByDate(f.date, (o) => { orders = o; draw(); if (needEmp(o) && !em.size && !emP) emP = empMap().then((m) => { em = m; draw(); }); }); };
     $$('input,select', el).forEach((i) => i.addEventListener(i.id === 'f_q' ? 'input' : 'change', () => { const d = f.date; read(); if (d !== f.date) watch(); else draw(); }));
     const exp = async (fmt) => {
       read(); const H = ['勤務', '社員番号', '氏名', '部署', '届け先', '注文内容', '金額', '注文日時', '状態', '受け取り日時'];
@@ -125,7 +128,7 @@
       if (fmt === 'csv') App.download(new Blob([L.csv(H, R)], { type: 'text/csv' }), name + '.csv'); else App.download(await L.xlsx(name, H, R), name + '.xlsx');
     };
     $('#xc', el).onclick = () => App.run(() => exp('csv')); $('#xx', el).onclick = () => App.run(() => exp('xlsx'));
-    $('#addO', el).onclick = () => addOrder(f.date, em);
+    $('#addO', el).onclick = async () => { if (!em.size) em = await empMap(); addOrder(f.date, em); };
     App.watch(() => unsub && unsub()); watch();
   };
   // 名簿（Excel/CSV）から一括登録
@@ -190,7 +193,7 @@
         $('[data-a=ok]', m).onclick = async () => {
           if (!sel.value) return App.toast('だれの注文か選んでください', true);
           const d = $('#ad', m).value; const e = em.get(sel.value);
-          try { await App.run(() => L.placeOrders(App.me, { emp: sel.value, site_id: $('#as', m).value, items: [{ date: d, type_id: type, shift: $('#ash', m).value }], adminOverride: true }), `${e.name} さんの ${md(d)} を追加しました`); close(); } catch (_) {}
+          try { await App.run(() => L.placeOrders(App.me, { emp: sel.value, who: e, site_id: $('#as', m).value, items: [{ date: d, type_id: type, shift: $('#ash', m).value }], adminOverride: true }), `${e.name} さんの ${md(d)} を追加しました`); close(); } catch (_) {}
         };
       },
     });

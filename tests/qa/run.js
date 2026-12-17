@@ -320,6 +320,27 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     return expect(seen[0] === total && mine[0] === myTotal, `その日の一覧 ${seen.join('→') || '出ない'}（実際 ${total}）・自分の注文 ${mine.join('→') || '出ない'}（実際 ${myTotal}）`);
   });
 
+
+  log('== 注文に書く名前（管理者が名簿を読まずに済むように）');
+  await T('名前', '注文すると、その人の名前と部署が注文に書かれる', async () => {
+    const c = await client(); await c.login('0080', '1080'); const d = futureDays[38];
+    await c.L.placeOrders(c.me, { emp: '0080', site_id: '1', items: [{ date: d, type_id: '1' }] });
+    const o = (await c.Store.ordersOfEmp('0080')).find((x) => x.date === d); const e = (await A.Store.employees(true)).find((x) => x.id === '0080'); await c.close();
+    return expect(o.emp_name === e.name && (o.dept_id || null) === (e.dept_id || null), `名前一致:${o.emp_name === e.name}・部署一致:${(o.dept_id || null) === (e.dept_id || null)}`);
+  });
+  await T('名前', '自分の注文に他人の名前・部署は書けない', async () => {
+    const c = await client(); await c.login('0081', '1081'); const d = futureDays[38];
+    const base = { emp: '0081', date: d, ym: d.slice(0, 7), status: 'active', pickup_at: null, price: 450, type_id: '1', site_id: '1', shift: 'day' };
+    const r1 = await denied(c.db.doc(`orders/0081_${d}`).set({ ...base, emp_name: '社員 82号' }));
+    const r2 = await denied(c.db.doc(`orders/0081_${d}`).set({ ...base, emp_name: c.me.name, dept_id: 'zzz' }));
+    await c.close(); return expect(r1 && r2, `他人の名前:${r1 ? '拒否' : '通った'}・違う部署:${r2 ? '拒否' : '通った'}`);
+  });
+  await T('名前', '管理者が代わりに追加した注文にも、その人の名前が書かれる', async () => {
+    const e = (await A.Store.employees(true)).find((x) => x.id === '0083'); const d = futureDays[38];
+    await A.L.placeOrders(A.me, { emp: '0083', who: e, site_id: '1', items: [{ date: d, type_id: '2' }], adminOverride: true });
+    const o = (await A.Store.ordersRange(d, d)).find((x) => x.emp === '0083'); return expect(o && o.emp_name === e.name);
+  });
+
   log('== 同時アクセス（テスト用データベース上での測定）');
   const LOAD = [10, 30, 50, 100, 200, 300, 500, 1000]; metrics.load = [];
   const users = Array.from({ length: 299 }, (_, i) => i + 2).filter((i) => i !== 10 && i !== 11 && i !== 5);

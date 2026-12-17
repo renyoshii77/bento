@@ -80,7 +80,7 @@ const L = {
   },
   // from〜to に含まれる「YYYY-MM」の一覧
   monthsBetween(from, to) { const out = []; let m = from.slice(0, 7); while (m <= to.slice(0, 7)) { out.push(m); const [y, mm] = m.split('-').map(Number); m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, '0')}`; } return out; },
-  async placeOrders(me, { emp, site_id, items, adminOverride }) {
+  async placeOrders(me, { emp, site_id, items, adminOverride, who }) {
     const M = await Store.master(); const now = L.jst();
     const isAdmin = me.role === 'admin' && adminOverride;
     if (!items.length) throw L.err('注文する日付を選択してください');
@@ -102,7 +102,8 @@ const L = {
       const t = M.types.find((x) => x.id === String(it.type_id));
       const ex = existing.get(it.date);
       const action = me.emp === emp ? '注文' : '管理者が追加';
-      const base = { emp, date: it.date, ym: it.date.slice(0, 7), hidden: false, shift: it.shift === 'night' ? 'night' : 'day', site_id: String(site_id), type_id: String(it.type_id), price: t.price, status: 'active', cancel_reason: null, cancelled_at: null, pickup_at: null, pickup_by: null, updated_at: now.datetime };
+      const person = me.emp === emp ? me : who; // 注文に名前と部署も書いておく（管理者の画面で名簿を読まずに済むように）
+      const base = { emp, ...(person && person.name ? { emp_name: person.name, dept_id: person.dept_id || null } : {}), date: it.date, ym: it.date.slice(0, 7), hidden: false, shift: it.shift === 'night' ? 'night' : 'day', site_id: String(site_id), type_id: String(it.type_id), price: t.price, status: 'active', cancel_reason: null, cancelled_at: null, pickup_at: null, pickup_by: null, updated_at: now.datetime };
       try {
         const to = `${t.name}（${L.shiftLabel(base.shift)}）`;
         if (ex) await Store.updateOrder(ex.id, { ...base, log: [...(ex.log || []), L.logEntry(me, action, { to })] }); // キャンセル後の再注文

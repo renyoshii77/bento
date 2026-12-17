@@ -9,6 +9,8 @@ service cloud.firestore {
     function linkPath() { return /databases/$(db)/documents/auth/$(request.auth.uid); }
     function myEmp() { return get(linkPath()).data.emp; }
     function meData() { return get(/databases/$(db)/documents/employees/$(myEmp())).data; }
+    // 注文に書く名前・部署は、名簿の自分のものと同じでないといけない（他人の名前を書けない）
+    function whoOk(d) { return (!('emp_name' in d) || d.emp_name == meData().name) && (!('dept_id' in d) || d.dept_id == meData().get('dept_id', null)); }
     function active() { return signedIn() && exists(linkPath()) && meData().active == true; }
     function isAdmin() { return active() && meData().role == 'admin'; }
     // メニュー表の登録担当（管理者が従業員ごとに付ける）
@@ -104,14 +106,14 @@ service cloud.firestore {
         && request.resource.data.pickup_at == null
         && beforeDeadline(request.resource.data.date, shiftOf(request.resource.data))
         && orderable(request.resource.data.date)
-        && priceOk(request.resource.data));
+        && priceOk(request.resource.data) && whoOk(request.resource.data));
       allow update: if isAdmin() || (active()
         && resource.data.emp == myEmp() && request.resource.data.emp == myEmp()
         && request.resource.data.date == resource.data.date
         && (
           // 締切前の変更・キャンセル・再注文
           (beforeDeadline(resource.data.date, shiftOf(resource.data)) && beforeDeadline(resource.data.date, shiftOf(request.resource.data)) && resource.data.pickup_at == null && request.resource.data.pickup_at == null
-            && (request.resource.data.status == 'cancelled' || (orderable(resource.data.date) && priceOk(request.resource.data))))
+            && (request.resource.data.status == 'cancelled' || (orderable(resource.data.date) && priceOk(request.resource.data) && whoOk(request.resource.data))))
           ||
           // 当日の受け取りチェック（未チェックの注文だけ）
           (resource.data.date == today() && resource.data.status == 'active' && resource.data.pickup_at == null && request.resource.data.pickup_at != null

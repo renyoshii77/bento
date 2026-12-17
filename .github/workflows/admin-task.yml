@@ -20,6 +20,9 @@ on:
       inspect_emp:
         description: 状態を調べる社員番号
         required: false
+      backfill_names:
+        description: 前の注文に名前を書き足す（1で実行）
+        required: false
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -35,3 +38,4 @@ jobs:
           MENU_EDITOR_HASH: ${{ inputs.menu_editor_hash }}
           REPORT: ${{ inputs.report }}
           INSPECT_EMP: ${{ inputs.inspect_emp }}
+          BACKFILL_NAMES: ${{ inputs.backfill_names }}

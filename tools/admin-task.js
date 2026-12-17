@@ -61,5 +61,12 @@ const now = jst.toISOString().slice(0, 19).replace('T', ' ');
     const all = (await db.collection('employees').get()).docs.map((e) => e.data()).filter((e) => e.active !== true);
     console.log('有効でない人の数:', all.length, ' activeの値:', JSON.stringify(all.map((e) => e.active)), ' 更新日時:', JSON.stringify(all.map((e) => e.updated_at)));
   }
+  // ⑥ 前からある注文に名前と部署を書き足す（管理者の画面で名簿を読まずに済むように）
+  if (process.env.BACKFILL_NAMES) {
+    const emps = new Map((await db.collection('employees').get()).docs.map((d) => [d.id, d.data()]));
+    const need = (await db.collection('orders').get()).docs.filter((d) => !d.data().emp_name && emps.has(d.data().emp));
+    for (let i = 0; i < need.length; i += 400) { const b = db.batch(); need.slice(i, i + 400).forEach((d) => { const e = emps.get(d.data().emp); b.update(d.ref, { emp_name: e.name, dept_id: e.dept_id || null }); }); await b.commit(); }
+    console.log('名前を書き足した注文:', need.length, '件');
+  }
   process.exit(0);
 })().catch((e) => { console.error('失敗:', e.message); process.exit(1); });
