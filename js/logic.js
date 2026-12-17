@@ -118,7 +118,7 @@ const L = {
     const M = await Store.master(); const now = L.jst();
     const admin = me.role === 'admin';
     if (o.status !== 'active') throw L.err('キャンセル済みの注文です');
-    if (o.pickup_at) throw L.err('受け取り済みの注文は変更できません');
+    if (!admin && o.pickup_at) throw L.err('受け取り済みの注文は変更できません');
     const sh0 = L.shiftOf(o); const sh1 = shift ? (shift === 'night' ? 'night' : 'day') : sh0;
     if (!admin && (L.shiftPassed(o.date, now, M.settings, sh0) || L.shiftPassed(o.date, now, M.settings, sh1))) throw L.err('締切を過ぎているため変更できません。管理者に連絡してください');
     const t = M.types.find((x) => x.id === String(type_id || o.type_id));

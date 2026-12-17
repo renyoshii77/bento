@@ -96,9 +96,9 @@
         .sort((a, b) => (a.status < b.status ? -1 : a.status > b.status ? 1 : L.shiftOf(a).localeCompare(L.shiftOf(b)) || String(a.emp).localeCompare(String(b.emp))));
     };
     const draw = () => {
-      const r = rows(); const act = r.filter((o) => o.status === 'active');
+      const r = rows(); const actv = r.filter((o) => o.status === 'active');
       const hid = f.showcx ? 0 : orders.filter((o) => o.status !== 'active').length;
-      $('#sum', el).textContent = `${hid ? `キャンセル ${hid}件は非表示・` : ''}${r.length}件（注文 ${act.length} / 受け取り済み ${act.filter((o) => o.pickup_at).length} / 未受け取り ${act.filter((o) => !o.pickup_at).length} / 合計 ${yen(act.reduce((s, o) => s + o.price, 0))}）`;
+      $('#sum', el).textContent = `${hid ? `キャンセル ${hid}件は非表示・` : ''}${r.length}件（注文 ${actv.length} / 受け取り済み ${actv.filter((o) => o.pickup_at).length} / 未受け取り ${actv.filter((o) => !o.pickup_at).length} / 合計 ${yen(actv.reduce((s, o) => s + o.price, 0))}）`;
       $('#tbl', el).innerHTML = `<table class="t"><thead><tr><th>勤務</th><th>社員番号</th><th>氏名</th><th>部署</th><th>届け先</th><th>注文内容</th><th class="n">金額</th><th>注文日時</th><th>状態</th><th>受け取り</th><th>操作</th></tr></thead><tbody>
         ${r.map((o) => `<tr><td>${L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '<span class="chip none">☀️ 日勤</span>'}</td><td>${esc(o.emp)}</td><td class="nowrap">${esc(o.e.name)}</td><td>${esc(App.dept(o.e.dept_id))}</td><td>${esc(App.site(o.site_id))}</td>
           <td class="nowrap"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span>${esc(App.type(o.type_id).name)}</td><td class="n">${yen(o.price)}</td><td class="small nowrap">${esc((o.created_at || '').slice(5, 16))}</td>
