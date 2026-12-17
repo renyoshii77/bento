@@ -2,6 +2,28 @@
 'use strict';
 window.Store = (() => {
   let auth, db, persistP = Promise.resolve(), me = null, mc = null, mAt = 0, menuList = null, menuAt = 0, empCache = null, empAt = 0; const blobs = new Map(); let registering = false, handleUser = null;
+  // ---- 待ち受けが止まった時の読み直し：Firebaseの部品の通り道を使わず、FirestoreのREST（普通のHTTP）で直接読む ----
+  const restVal = (v) => {
+    if (!v) return null;
+    if ('stringValue' in v) return v.stringValue; if ('integerValue' in v) return Number(v.integerValue); if ('doubleValue' in v) return v.doubleValue;
+    if ('booleanValue' in v) return v.booleanValue; if ('nullValue' in v) return null; if ('timestampValue' in v) return v.timestampValue;
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(restVal);
+    if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, restVal(x)]));
+    return null;
+  };
+  const eq = (f, val) => ({ fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { stringValue: val } } });
+  const restOrders = async (filters) => {
+    if (!auth.currentUser) throw new Error('rest unavailable');
+    const token = await auth.currentUser.getIdToken();
+    const where = filters.length === 1 ? filters[0] : { compositeFilter: { op: 'AND', filters } };
+    const base = window.FIREBASE_EMULATOR ? `http://${window.FIREBASE_EMULATOR}:8080` : 'https://firestore.googleapis.com';
+    const r = await fetch(`${base}/v1/projects/${window.FIREBASE_CONFIG.projectId}/databases/(default)/documents:runQuery`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'orders' }], where } }),
+    });
+    if (!r.ok) throw new Error('rest ' + r.status);
+    return (await r.json()).filter((x) => x.document).map((x) => ({ id: x.document.name.split('/').pop(), ...restVal({ mapValue: { fields: x.document.fields } }) }));
+  };
   const DOMAIN = '@bento.local'; // ログイン用の内部アドレス（メールは送られない）
   const enc = (s) => String(s).split('').map((c) => (/[a-z0-9]/.test(c) ? c : '_' + c.charCodeAt(0).toString(16))).join('');
   const emailOf = (empNo, suffix = '') => `${enc(empNo)}${suffix}${DOMAIN}`;
@@ -213,8 +235,9 @@ window.Store = (() => {
     watchOrdersOfEmp(emp, cb, months) {
       const q = db.collection('orders').where('emp', '==', emp); let stop = false, live = false;
       const keep = (list) => (months ? list.filter((o) => months.includes(o.date.slice(0, 7))) : list);
-      const fb = setTimeout(() => { if (!stop && !live) this.ordersOfEmp(emp, months).then((o) => { if (!stop && !live) cb(o); }).catch(() => {}); }, 1500); // 1.5秒返事がなければ1回読む
-      const onSnap = (s) => { if (stop || (s.metadata.fromCache && !s.metadata.hasPendingWrites)) return; live = true; cb(keep(docs(s))); };
+      const viaRest = () => (months ? restOrders([eq('emp', emp), { fieldFilter: { field: { fieldPath: 'ym' }, op: 'IN', value: { arrayValue: { values: months.slice(0, 30).map((m) => ({ stringValue: m })) } } } }]) : restOrders([eq('emp', emp)]));
+      const fb = setTimeout(() => { if (!stop && !live) viaRest().catch(() => this.ordersOfEmp(emp, months)).then((o) => { if (!stop && !live) cb(keep(o)); }).catch(() => {}); }, 1500); // 1.5秒返事がなければ別の道で1回読む
+      const onSnap = (s) => { if (stop || window.SIMULATE_STALL || (s.metadata.fromCache && !s.metadata.hasPendingWrites)) return; live = true; cb(keep(docs(s))); };
       let un = (months ? q.where('ym', 'in', months.slice(0, 30)) : q).onSnapshot({ includeMetadataChanges: true }, onSnap, () => {
         if (months) un = q.onSnapshot({ includeMetadataChanges: true }, onSnap, () => {});
       });
@@ -238,9 +261,9 @@ window.Store = (() => {
     // （手元に残っている一部だけの結果は出さない）
     watchOrdersByDate(date, cb) {
       const q = db.collection('orders').where('date', '==', date); let stop = false, live = false;
-      const fb = setTimeout(() => { if (!stop && !live) q.get().then((s) => { if (!stop && !live) cb(docs(s)); }).catch(() => {}); }, 1500); // 1.5秒返事がなければ1回読む
+      const fb = setTimeout(() => { if (!stop && !live) restOrders([eq('date', date)]).catch(async () => docs(await q.get())).then((o) => { if (!stop && !live) cb(o); }).catch(() => {}); }, 1500); // 1.5秒返事がなければ別の道で1回読む
       const un = q.onSnapshot({ includeMetadataChanges: true }, (s) => {
-        if (stop || (s.metadata.fromCache && !s.metadata.hasPendingWrites)) return; live = true; cb(docs(s));
+        if (stop || window.SIMULATE_STALL || (s.metadata.fromCache && !s.metadata.hasPendingWrites)) return; live = true; cb(docs(s));
       }, () => {});
       return () => { stop = true; clearTimeout(fb); un(); };
     },

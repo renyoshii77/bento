@@ -309,6 +309,17 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     return expect(seen.length >= 2 && seen[0] === total - 1 && seen[seen.length - 1] === total, `表示された人数の変化 ${seen.join('→')}（実際は ${total - 1}→${total}）`);
   });
 
+
+  log('== iPhoneで待ち受けが止まった時');
+  await T('止まった時', '待ち受けが止まっても、別の道で読み直してその日の全員分が出る', async () => {
+    const d = futureDays[37]; const V = await client(); await V.login('9001', 'adm1n'); V.ctx.SIMULATE_STALL = true;
+    const seen = []; const un = V.Store.watchOrdersByDate(d, (o) => seen.push(o.length)); await new Promise((r) => setTimeout(r, 4000)); un();
+    const total = (await A.Store.ordersRange(d, d)).length;
+    const mine = []; const un2 = V.Store.watchOrdersOfEmp('9001', (o) => mine.push(o.length), [d.slice(0, 7)]); await new Promise((r) => setTimeout(r, 4000)); un2();
+    const myTotal = (await A.Store.ordersOfEmp('9001', [d.slice(0, 7)])).length; await V.close();
+    return expect(seen[0] === total && mine[0] === myTotal, `その日の一覧 ${seen.join('→') || '出ない'}（実際 ${total}）・自分の注文 ${mine.join('→') || '出ない'}（実際 ${myTotal}）`);
+  });
+
   log('== 同時アクセス（テスト用データベース上での測定）');
   const LOAD = [10, 30, 50, 100, 200, 300, 500, 1000]; metrics.load = [];
   const users = Array.from({ length: 299 }, (_, i) => i + 2).filter((i) => i !== 10 && i !== 11 && i !== 5);
