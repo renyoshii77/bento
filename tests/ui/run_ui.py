@@ -150,7 +150,7 @@ with sync_playwright() as p:
         before = pg.evaluate("()=>document.querySelector('nav.side').scrollTop")
         pg.click('nav.side a[href="#/admin/employees"]'); pg.wait_for_timeout(900)
         after = pg.evaluate("()=>document.querySelector('nav.side').scrollTop")
-        rec('PC左メニュー：選んでも先頭に戻らない', before > 0 and before - after <= 20 and pg.evaluate("()=>location.hash") == '#/admin/employees', f'{before}→{after}')
+        rec('PC左メニュー：選んでも先頭に戻らない', before > 0 and before - after <= 20 and pg.evaluate("()=>App.route().path") == '/admin/employees', f'{before}→{after}')
         pg.close()
     if not DEVICE: section('PC左メニュー', s_side)
     b.close()
