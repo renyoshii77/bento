@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Install
-        run: pip install playwright && python -m playwright install --with-deps chromium
+        run: pip install playwright && python -m playwright install --with-deps chromium webkit
       - name: Run UI tests
         run: |
           python -m http.server 8766 >/dev/null 2>&1 &
@@ -24,3 +24,6 @@ jobs:
           python tests/ui/run_ui.py
           DEVICE='Pixel 7' python tests/ui/run_ui.py
           DEVICE='Galaxy S9+' python tests/ui/run_ui.py
+          BROWSER=webkit DEVICE='iPhone 13' python tests/ui/run_ui.py
+          BROWSER=webkit DEVICE='iPhone SE' python tests/ui/run_ui.py
+          BROWSER=webkit DEVICE='iPad Mini' python tests/ui/run_ui.py

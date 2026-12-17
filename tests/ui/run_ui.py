@@ -27,7 +27,7 @@ def close_modals(pg): pg.evaluate("()=>document.querySelectorAll('.modal-bg').fo
 
 XSS = '<img src=x onerror="window.__x=(window.__x||0)+1">テスト'
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = p.webkit.launch() if os.environ.get('BROWSER') == 'webkit' else p.chromium.launch()  # webkit = iPhoneのSafariと同じエンジン
 
     # 1. 全画面：開いてボタンを押してもエラーが出ない・横にはみ出さない
     for who, pages in [('tA', ['/home','/order','/menu','/mypage','/history','/pickup','/profile','/password','/admin','/admin/daily','/admin/sheet','/admin/monthly','/admin/employees','/admin/calendar','/admin/menus','/admin/depts','/admin/settings']),
