@@ -106,7 +106,7 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/17 15:00',
+  VERSION: '12/17 17:40',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   diag() { const d = document.getElementById('diag'); if (d) d.innerHTML = `版 ${App.VERSION}<br>${(window.__T ? __T.m : []).map(([k, ms]) => `${k} ${(ms / 1000).toFixed(1)}秒`).join('<br>')}`; },
   async start() {
@@ -149,6 +149,7 @@ const App = {
   layout() {
     const u = App.me; const admin = u.role === 'admin'; const { path } = App.route();
     const link = ([p, ic, label]) => `<a href="#${p}" class="${path === p ? 'on' : ''}"><span class="ic">${ic}</span><span>${label}</span></a>`;
+    const oldSide = document.querySelector('#app .side'); if (oldSide) App._sideTop = oldSide.scrollTop; // 左メニューのスクロール位置を覚えておく
     document.getElementById('app').innerHTML = `
       ${Store.mode === 'demo' ? '<div class="testbar">🧪 テストモード（本番に影響なし）<a href="./">やめる</a></div>' : ''}
       <header class="topbar"><div class="brand"><img src="icon-192.png" alt="" class="bi">お弁当発注</div>
@@ -161,6 +162,7 @@ const App = {
         <main id="main"></main>
       </div>
       <nav class="bottomnav">${App.BOTTOM.map(([p, ic, l]) => `<a href="#${p}" class="${(({ '/history': '/mypage', '/profile': '/mypage', '/password': '/mypage', '/pickup': '/home' })[path] || path) === p ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('お弁当', '').replace('受け取り確認', '受け取り')}</a>`).join('')}</nav>`;
+    const side = document.querySelector('#app .side'); if (side && App._sideTop) side.scrollTop = App._sideTop; // 選んだあとも同じ位置のまま
   },
   async render() {
     App.cleanups.forEach((f) => { try { f(); } catch (_) {} }); App.cleanups = [];

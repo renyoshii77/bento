@@ -143,6 +143,16 @@ with sync_playwright() as p:
         rec('会社カレンダー未登録の知らせが出る', '会社カレンダー' in pg.locator('#calWarn').inner_text())
         rec('ここまでエラーなし（メニュー・カレンダー）', not errs, '; '.join(errs[:2])); pg.close()
     section('メニュー・カレンダー', s126)
+    # 6. PCの左メニュー：下の方を選んでも先頭に戻らない
+    def s_side():
+        pg, errs = start(b, 'tA', (1366, 500))
+        pg.evaluate("()=>{document.querySelector('nav.side').scrollTop=9999}"); pg.wait_for_timeout(200)
+        before = pg.evaluate("()=>document.querySelector('nav.side').scrollTop")
+        pg.click('nav.side a[href="#/admin/employees"]'); pg.wait_for_timeout(900)
+        after = pg.evaluate("()=>document.querySelector('nav.side').scrollTop")
+        rec('PC左メニュー：選んでも先頭に戻らない', before > 0 and before - after <= 20 and pg.evaluate("()=>location.hash") == '#/admin/employees', f'{before}→{after}')
+        pg.close()
+    if not DEVICE: section('PC左メニュー', s_side)
     b.close()
 
 bad = [r for r in R if not r[1]]
