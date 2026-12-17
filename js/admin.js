@@ -581,8 +581,7 @@
           <div class="row"><select class="input" id="bkp" style="width:auto">${(() => { const t = L.jst().date; const ym = t.slice(0, 7); const opts = [['m0', `今月（${Number(ym.slice(5))}月）`], ['m1', `先月（${Number(App.addMonth(ym, -1).slice(5))}月）`], ['r3', '直近3か月']]; for (let y = Number(t.slice(0, 4)); y >= 2026; y--) opts.push([`y${y}`, `${y}年（1年分）`]); return opts.map(([v, l], i) => `<option value="${v}" ${i === 1 ? 'selected' : ''}>${l}</option>`).join(''); })()}</select>
           <button class="btn pri" id="bk">📦 Excelで保存</button></div>
           <p class="small muted">1年分は1回で注文の件数（約3万件）だけ読み取りを使います。無料枠は1日5万件なので、1年分の保存は1日1回までにしてください。</p></div>
-        <div class="card" style="border:1px solid var(--cancel)"><h2>本番開始前の初期化</h2><p class="small muted" style="margin-top:0">テストで入れた注文を<b>全部</b>消します。従業員・カレンダー・メニュー・設定は残ります。本番が始まったら使わないでください。</p>
-          <button class="btn danger" id="init">注文を全部消す</button></div>`;
+`;
       $('#sf', el).onsubmit = async (e) => {
         e.preventDefault(); const f = e.target;
         await App.run(() => Store.saveSettings({ deadline: f.deadline.value, deadline_min: L.toMin(f.deadline.value), night_deadline: f.night_deadline.value, night_deadline_min: L.toMin(f.night_deadline.value), company_name: f.company_name.value, vendor_name: f.vendor_name.value, contact: f.contact.value.trim(), close_day: Number(f.close_day.value) }), '保存しました'); render();
@@ -599,11 +598,6 @@
         ]);
         App.download(blob, `お弁当_データ控え_${from}_${to}.xlsx`);
       }, '保存しました');
-      $('#init', el).onclick = async () => {
-        const v = await App.prompt('注文を全部消す', '本当に消す場合は「初期化」と入力してください（元に戻せません）', { required: true, danger: true, okLabel: '全部消す' });
-        if (v === null) return; if (v !== '初期化') return App.toast('「初期化」と入力されていないため中止しました', true);
-        const n = await App.run(() => Store.deleteAllOrders()); App.toast(`注文 ${n}件を消しました`);
-      };
       $('#savePrice', el).onclick = async () => {
         for (const i of $$('[data-price]', el)) { const v = Number(i.value); if (!Number.isInteger(v) || v < 0) return App.toast('価格は0以上の整数で入力してください', true); }
         if (!await App.confirm('価格の変更', 'これから受ける注文の価格を変更します。', '変更する')) return;

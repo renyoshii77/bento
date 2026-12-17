@@ -267,14 +267,6 @@ window.Store = (() => {
     async deleteEmployee(e) {
       return wrap(async () => { const b = db.batch(); b.delete(db.doc('employees/' + e.id)); b.delete(db.doc('login/' + e.id)); if (e.uid) b.delete(db.doc('auth/' + e.uid)); await b.commit(); empCache = null; });
     },
-    // 本番開始前の初期化：注文を全部消す
-    async deleteAllOrders() {
-      return wrap(async () => {
-        const s = await db.collection('orders').get();
-        for (let i = 0; i < s.docs.length; i += 400) { const b = db.batch(); s.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
-        return s.size;
-      });
-    },
     async allOrders() { return docs(await db.collection('orders').get()); },
     // 終わってから日がたったメニュー表を消す（画像がたまり続けないように）
     async cleanupMenus(keepDays = 60) {

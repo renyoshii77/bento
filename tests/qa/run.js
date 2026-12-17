@@ -75,6 +75,7 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
   await T('権限', '他人の名前で注文を作れない', async () => expect(await denied(U2.db.doc(`orders/0001_${futureDays[1]}`).set({ emp: '0001', date: futureDays[1], status: 'active', pickup_at: null, price: 450, type_id: '1', site_id: '1', shift: 'day' }))));
   await T('権限', '値段を安く書き換えた注文は保存できない', async () => expect(await denied(U2.db.doc(`orders/0002_${futureDays[1]}`).set({ emp: '0002', date: futureDays[1], status: 'active', pickup_at: null, price: 1, type_id: '1', site_id: '1', shift: 'day' }))));
   await T('権限', '注文の削除はできない（一般）', async () => expect(await denied(U.db.doc('orders/' + o1.id).delete())));
+  await T('権限', '管理者でも注文は消せない（取り消しだけ）', async () => expect(await denied(A.db.doc('orders/' + o1.id).delete())));
   await T('権限', '一般の人は従業員一覧を読めない', async () => expect(await denied(U.db.collection('employees').get())));
   await T('権限', '一般の人は日別の全員の注文を読めない', async () => expect(await denied(U.db.collection('orders').where('date', '==', futureDays[0]).get())));
   await T('権限', '一般の人は設定・価格を変えられない', async () => expect(await denied(U.db.doc('config/prices').set({ 1: 1 }, { merge: true })) && await denied(U.db.doc('config/settings').set({ deadline_min: 1439 }, { merge: true }))));
