@@ -1,7 +1,7 @@
 /* データ保存（Firebase：Authentication ＋ Cloud Firestore、無料プランで動作） */
 'use strict';
 window.Store = (() => {
-  let auth, db, me = null, mc = null, mAt = 0, menuList = null, menuAt = 0, empCache = null, empAt = 0; const blobs = new Map(); let registering = false, handleUser = null;
+  let auth, db, persistP = Promise.resolve(), me = null, mc = null, mAt = 0, menuList = null, menuAt = 0, empCache = null, empAt = 0; const blobs = new Map(); let registering = false, handleUser = null;
   const DOMAIN = '@bento.local'; // ログイン用の内部アドレス（メールは送られない）
   const enc = (s) => String(s).split('').map((c) => (/[a-z0-9]/.test(c) ? c : '_' + c.charCodeAt(0).toString(16))).join('');
   const emailOf = (empNo, suffix = '') => `${enc(empNo)}${suffix}${DOMAIN}`;
@@ -38,7 +38,7 @@ window.Store = (() => {
       if (!window.FIREBASE_EMULATOR) { try { db.settings({ experimentalForceLongPolling: true, merge: true }); } catch (_) {} }
       if (window.FIREBASE_EMULATOR) { auth.useEmulator(`http://${window.FIREBASE_EMULATOR}:9099`, { disableWarnings: true }); db.useEmulator(window.FIREBASE_EMULATOR, 8080); }
       // ログインはアプリ（タブ）を閉じるまで。次に開いた時は必ずパスワードを聞く
-      try { await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); } catch (_) {}
+      try { persistP = auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(() => {}); } catch (_) {} // ログイン画面を待たせない（ログインする直前に終わっていればよい）
       // 注文・従業員などのデータはスマホに残さない（アプリを閉じたら消える）。前の版で残した分は、表示を待たせずに裏で1回だけ消す
       try {
         if (!localStorage.getItem('bento_idb_cleared') && window.indexedDB) {
@@ -78,7 +78,7 @@ window.Store = (() => {
       const tries = [toAuth(pw)]; if (String(pw).length >= 8) tries.push(pw); // 以前の形式のパスワードにも対応
       let last;
       for (const p of tries) {
-        try { await auth.signInWithEmailAndPassword(l.data().email, p); return; } catch (e) { last = e; if (e.code === 'auth/too-many-requests') break; }
+        try { await (await persistP, auth).signInWithEmailAndPassword(l.data().email, p); return; } catch (e) { last = e; if (e.code === 'auth/too-many-requests') break; }
       }
       throw L.err(last && last.code === 'auth/too-many-requests' ? 'ログインの失敗が続いたため、しばらく時間をおいてから再度お試しください' : '社員番号またはパスワードが正しくありません');
     },
@@ -95,7 +95,7 @@ window.Store = (() => {
       if (!l.exists) throw L.err('この社員番号は登録されていません。管理者に確認してください');
       if (!l.data().pending) throw L.err('この社員番号は既にパスワード登録済みです。忘れた場合は管理者に「パスワード再登録」を頼んでください');
       let cred; registering = true;
-      try { cred = await auth.createUserWithEmailAndPassword(`${enc(empNo)}.${randId()}${DOMAIN}`, toAuth(pw)); } catch (e) { setTimeout(() => { registering = false; }, 2000); throw friendly(e); }
+      try { cred = await (await persistP, auth).createUserWithEmailAndPassword(`${enc(empNo)}.${randId()}${DOMAIN}`, toAuth(pw)); } catch (e) { setTimeout(() => { registering = false; }, 2000); throw friendly(e); }
       try {
         const u = cred.user; const b = db.batch(); const now = L.jst().datetime;
         b.set(db.doc('auth/' + u.uid), { emp: empNo, name: nameKey(name) });
@@ -127,7 +127,7 @@ window.Store = (() => {
     // 最初の管理者と初期データを作る（公開直後に1回だけ）
     async setup({ emp_no, name, password, company }) {
       return wrap(async () => {
-        const cred = await auth.createUserWithEmailAndPassword(emailOf(emp_no), toAuth(password));
+        const cred = await (await persistP, auth).createUserWithEmailAndPassword(emailOf(emp_no), toAuth(password));
         const now = L.jst().datetime; const b = db.batch(); const d = (p) => db.doc(p);
         b.set(d('config/setup'), { at: now });
         b.set(d('config/settings'), { deadline: '08:30', deadline_min: 510, night_deadline: '13:00', night_deadline_min: 780, vendor_name: 'お弁当業者', company_name: company || '', close_day: 15 });
@@ -208,13 +208,17 @@ window.Store = (() => {
       try { return docs(await q.where('ym', 'in', months.slice(0, 30)).get()); }
       catch (_) { return docs(await q.get()).filter((o) => months.includes(o.date.slice(0, 7))); }
     },
+    // 自分の注文。待ち受けの最初の返事が1.5秒来なければ「その場で1回読む」で出す（iPhoneのホーム画面アプリでは、変化の待ち受けの最初の返事が
+    // 画面をタップするまで届かないことがあるため）。そのあとの変化は待ち受けで反映する
     watchOrdersOfEmp(emp, cb, months) {
-      const q = db.collection('orders').where('emp', '==', emp);
-      if (!months) return q.onSnapshot((s) => cb(docs(s)), () => {});
-      let un = q.where('ym', 'in', months.slice(0, 30)).onSnapshot((s) => cb(docs(s)), () => {
-        un = q.onSnapshot((s) => cb(docs(s).filter((o) => months.includes(o.date.slice(0, 7)))), () => {});
+      const q = db.collection('orders').where('emp', '==', emp); let stop = false, live = false;
+      const keep = (list) => (months ? list.filter((o) => months.includes(o.date.slice(0, 7))) : list);
+      const fb = setTimeout(() => { if (!stop && !live) this.ordersOfEmp(emp, months).then((o) => { if (!stop && !live) cb(o); }).catch(() => {}); }, 1500); // 1.5秒返事がなければ1回読む
+      const onSnap = (s) => { if (stop || (s.metadata.fromCache && !s.metadata.hasPendingWrites)) return; live = true; cb(keep(docs(s))); };
+      let un = (months ? q.where('ym', 'in', months.slice(0, 30)) : q).onSnapshot({ includeMetadataChanges: true }, onSnap, () => {
+        if (months) un = q.onSnapshot({ includeMetadataChanges: true }, onSnap, () => {});
       });
-      return () => un();
+      return () => { stop = true; clearTimeout(fb); un(); };
     },
     // 登録済みの社員に名前の照合キーを付ける（管理者が開いた時に1回だけ）
     async fixNameKeys() {
@@ -230,15 +234,15 @@ window.Store = (() => {
       return need.length;
     },
     async ordersRange(from, to) { return docs(await db.collection('orders').where('date', '>=', from).where('date', '<=', to).get()); },
-    // その日の全員の注文。手元に残っている一部だけの結果では出さず、Firebaseからの返事を待って出す（8秒来なければ手元の分を出す）
+    // その日の全員の注文。待ち受けの返事が1.5秒来なければ「その場で1回読む」で全員分を出し、そのあとの変化は待ち受けで反映する
+    // （手元に残っている一部だけの結果は出さない）
     watchOrdersByDate(date, cb) {
-      let server = false, last = null;
-      const t = setTimeout(() => { if (!server && last) cb(docs(last)); }, 8000);
-      const un = db.collection('orders').where('date', '==', date).onSnapshot({ includeMetadataChanges: true }, (s) => {
-        last = s; if (s.metadata.fromCache && !server) return;
-        server = true; cb(docs(s));
+      const q = db.collection('orders').where('date', '==', date); let stop = false, live = false;
+      const fb = setTimeout(() => { if (!stop && !live) q.get().then((s) => { if (!stop && !live) cb(docs(s)); }).catch(() => {}); }, 1500); // 1.5秒返事がなければ1回読む
+      const un = q.onSnapshot({ includeMetadataChanges: true }, (s) => {
+        if (stop || (s.metadata.fromCache && !s.metadata.hasPendingWrites)) return; live = true; cb(docs(s));
       }, () => {});
-      return () => { clearTimeout(t); un(); };
+      return () => { stop = true; clearTimeout(fb); un(); };
     },
 
     // ---------- 従業員（管理者） ----------

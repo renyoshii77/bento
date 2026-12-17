@@ -84,6 +84,7 @@
       if (next && !today.orderable) aDate = next;
       App.watch(() => { if (aUnsub) aUnsub(); });
     }
+    window.__mark && __mark('カレンダー');
     App.watch(Store.watchOrdersOfEmp(App.me.emp, (orders) => {
       const act = orders.filter((o) => o.status === 'active');
       const t = act.find((o) => o.date === now.date);
