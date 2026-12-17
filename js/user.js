@@ -42,6 +42,7 @@
     let calWarn = ''; let aDate = now.date; let phoneOrders = null; let aUnsub = null; let em = new Map(); const openSites = new Set();
     const drawPhone = () => {
       const b = $('#phoneBox', el); if (!b || !App.phoneCard) return;
+      if (phoneOrders && window.__mark) __mark('注文した人の一覧');
       const btn = (d, label) => `<button data-ad="${d}" class="${aDate === d ? 'on' : ''}">${label}<br><small>${md(d)}</small></button>`;
       const head = `<div class="card adbar"><div class="seg block2">${btn(now.date, '今日')}${next ? btn(next, '次の出勤日') : ''}</div>
         <div class="row" style="margin-top:8px;justify-content:center"><button class="btn sm" data-mv="-1">‹ 前の日</button><b style="min-width:110px;text-align:center">${md(aDate)}</b><button class="btn sm" data-mv="1">次の日 ›</button></div></div>`;
@@ -99,6 +100,7 @@
         : !today.orderable ? '<p class="muted" style="margin:10px 0 0">今日はお休みです。</p>'
         : passed ? `<p style="margin:10px 0 0">今日の分は注文していません（${L.shiftLabel(myShift)}は${esc(L.dlText(S0, myShift))}で締切）。</p><p class="small muted" style="margin:4px 0 0">どうしても必要な場合は <b>${contact}</b> に連絡してください。</p>`
         : `<p style="margin:10px 0">今日の分はまだ注文していません。締切は 日勤 <b>${esc(L.dlText(S0, 'day'))}</b>・夜勤 <b>${esc(L.dlText(S0, 'night'))}</b> です。</p><a class="btn pri big" href="#/order?quick=today">今日の分を注文する</a>`;
+      window.__mark && __mark('ホーム表示');
       el.innerHTML = `<h1>こんにちは、${esc(App.me.name)}さん</h1>${isAdmin ? `<div id="calWarn">${calWarn}</div><div id="phoneBox"></div>` : ''}
         <div class="stack">${banners.join('')}</div>
         <div class="card today-big" style="margin-top:14px;${t ? App.tcStyle(t.type_id) : ''}">

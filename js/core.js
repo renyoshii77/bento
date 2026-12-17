@@ -106,6 +106,9 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
+  VERSION: '12/17 13:30',
+  // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
+  diag() { const d = document.getElementById('diag'); if (d) d.innerHTML = `版 ${App.VERSION}<br>${(window.__T ? __T.m : []).map(([k, ms]) => `${k} ${(ms / 1000).toFixed(1)}秒`).join('<br>')}`; },
   async start() {
     document.addEventListener('click', (e) => {
       const a = e.target.closest('a[href^="#/"]'); if (!a) return;
@@ -113,7 +116,7 @@ const App = {
     });
     window.addEventListener('popstate', () => { App._h = location.hash.slice(1) || '/home'; App.render(); });
     if (location.hash.startsWith('#/')) App._h = location.hash.slice(1);
-    try { await Store.init(); }
+    try { await Store.init(); window.__mark && __mark('準備'); }
     catch (e) { document.getElementById('app').innerHTML = `<div class="login"><div class="alert err">${App.esc(e.message)}</div></div>`; return; }
     // アプリを閉じたら次は必ずパスワード。開いたままでも、5分以上ほかのアプリにいた時・30分操作がなかった時はログアウト
     const LOCK = 30 * 60 * 1000; const AWAY = 5 * 60 * 1000; const KEY = 'bento_last'; let hiddenAt = 0;
@@ -129,7 +132,15 @@ const App = {
       if (me && !App._fresh && expired()) { App.me = null; lock(); return; }
       App._fresh = false; if (me) touch(true);
       App.me = me;
-      if (!me) { err = err || App.lockMsg; App.lockMsg = null; if (await Store.needsSetup().catch(() => false)) return App.renderSetup(); return App.renderLogin(err); }
+      window.__mark && __mark(me ? 'ログイン確認' : 'ログイン画面');
+      if (!me) {
+        err = err || App.lockMsg; App.lockMsg = null;
+        // 初期設定が済んでいるかは、1度確かめたらこの端末では聞き直さない（毎回の問い合わせで開くのが遅くなるため）
+        let done = false; try { done = localStorage.getItem('bento_setup_done') === '1'; } catch (_) {}
+        if (!done && Store.mode === 'firebase') { const need = await Store.needsSetup().catch(() => false); if (need) return App.renderSetup(); try { localStorage.setItem('bento_setup_done', '1'); } catch (_) {} }
+        else if (!done && await Store.needsSetup().catch(() => false)) return App.renderSetup();
+        return App.renderLogin(err);
+      }
       App.M = await Store.master();
       App.render();
     });
@@ -142,11 +153,11 @@ const App = {
       ${Store.mode === 'demo' ? '<div class="testbar">🧪 テストモード（本番に影響なし）<a href="./">やめる</a></div>' : ''}
       <header class="topbar"><div class="brand"><img src="icon-192.png" alt="" class="bi">お弁当発注</div>
         <span class="who">${App.esc(u.name)}${admin ? '<span class="adm">管理者</span>' : ''}</span>
-        <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen')" title="メニュー">☰ メニュー</button>
+        <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen');App.diag()" title="メニュー">☰ メニュー</button>
       </header>
       <div class="shell">
         <nav class="side">${App.NAV.map(link).join('')}${admin ? `<div class="sec">管理メニュー</div>${App.ADMIN_NAV.map(link).join('')}` : u.menu_editor ? `<div class="sec">担当</div>${link(['/admin/menus', '🖼️', 'メニュー表登録'])}` : ''}
-          <div class="sec">アカウント</div>${Store.mode === 'demo' ? '<a href="./"><span class="ic">🚪</span>テストモードをやめる</a>' : ''}<a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a></nav>
+          <div class="sec">アカウント</div>${Store.mode === 'demo' ? '<a href="./"><span class="ic">🚪</span>テストモードをやめる</a>' : ''}<a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a><div class="small muted" id="diag" style="padding:10px 14px;line-height:1.5"></div></nav>
         <main id="main"></main>
       </div>
       <nav class="bottomnav">${App.BOTTOM.map(([p, ic, l]) => `<a href="#${p}" class="${(({ '/history': '/mypage', '/profile': '/mypage', '/password': '/mypage', '/pickup': '/home' })[path] || path) === p ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('お弁当', '').replace('受け取り確認', '受け取り')}</a>`).join('')}</nav>`;
