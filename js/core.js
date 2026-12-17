@@ -184,7 +184,7 @@ const App = {
     document.getElementById('app').innerHTML = `
       <div class="login"><div class="logo"><img src="icon-192.png" alt="" class="mk"><h1>お弁当発注</h1><p class="muted small">社員番号と個人パスワードでログインしてください</p></div>
       <form class="card" id="loginForm" autocomplete="on">
-        <div class="field"><label class="f" for="le">社員番号</label><input class="input" id="le" name="username" autocomplete="username" inputmode="latin" placeholder="例：E0001" required></div>
+        <div class="field"><label class="f" for="le">社員番号</label><input class="input" id="le" name="username" autocomplete="username" inputmode="numeric" placeholder="例：0123" required></div>
         <div class="field"><label class="f" for="lp">パスワード</label><input class="input" id="lp" type="password" autocomplete="current-password" required></div>
         <div id="lerr" class="alert err ${msg ? '' : 'hidden'}">${App.esc(msg || '')}</div>
         <button class="btn pri big" type="submit" style="margin-top:6px">ログイン</button>
@@ -218,7 +218,7 @@ const App = {
       <div class="login"><div class="logo"><img src="icon-192.png" alt="" class="mk"><h1>パスワード登録</h1><p class="muted small">社員番号と氏名を入れて、自分のパスワードを決めてください</p></div>
       <form class="card" id="rf" autocomplete="on">
         <div class="field"><label class="f" for="re">社員番号</label><input class="input" id="re" name="username" autocomplete="username" inputmode="latin" required></div>
-        <div class="field"><label class="f" for="rn">氏名（会社に登録している名前）</label><input class="input" id="rn" autocomplete="name" placeholder="例：山田 太郎／グエン ヴァン アン" required></div>
+        <div class="field"><label class="f" for="rn">氏名（会社に登録している名前）</label><input class="input" id="rn" autocomplete="name" placeholder="例：山田 太郎" required></div>
         <p class="small muted" style="margin:-6px 0 12px">会社に登録している書き方で入れてください（外国籍の方はカタカナ）。スペースはなくても、ひらがな・カタカナや全角・半角が違っても大丈夫です。</p>
         <div class="field"><label class="f" for="rd">部署</label><select class="input" id="rd" required><option value="">読み込み中…</option></select></div>
         <div class="field"><label class="f" for="rs">いつもの届け先（お弁当を受け取る場所）</label><select class="input" id="rs" required><option value="">読み込み中…</option></select></div>

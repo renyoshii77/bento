@@ -133,7 +133,7 @@
   };
   // 名簿（Excel/CSV）から一括登録
   function importEmployees(done) {
-    const H = ['社員番号', '氏名', 'ローマ字', '権限']; const R = [['E0101', '山田 太郎', '', '一般'], ['E0102', 'グエン ヴァン アン', 'Nguyen Van An', '一般']];
+    const H = ['社員番号', '氏名', 'ローマ字', '権限']; const R = [['0101', '山田 太郎', '', '一般'], ['0102', 'サンプル ハナコ', 'Sample Hanako', '一般']];
     let list = [];
     App.modal('Excelで一括登録', `<p class="small" style="margin-top:0">1行目に「<b>社員番号・氏名</b>」（「ローマ字」「権限」は任意。権限が空なら一般）の見出しがある Excel(.xlsx)・CSV を選んでください。部署と届け先は本人が最初のログインで選びます。</p>
       <div class="row"><button class="btn sm" id="tx">ひな形(Excel)</button></div>
@@ -347,7 +347,7 @@
     const form = (e) => App.modal(e ? '従業員の編集' : '従業員の新規登録', `
       <div class="grid md-g2"><div class="field"><label class="f">社員番号 *（ログインに使用）</label><input class="input" id="no" value="${esc(e ? e.id : '')}" ${e ? 'disabled' : ''}></div>
       <div class="field"><label class="f">氏名 *</label><input class="input" id="nm" value="${esc(e ? e.name : '')}"></div>
-      <div class="field"><label class="f">別の書き方（任意・ローマ字など）</label><input class="input" id="al" value="${esc(e ? e.alias || '' : '')}" placeholder="例：Nguyen Van An"><div class="small muted">カタカナで登録した外国籍の人は、本人が打てる書き方（ローマ字）も入れてください。どちらでも登録できます。</div></div>
+      <div class="field"><label class="f">別の書き方（任意・ローマ字など）</label><input class="input" id="al" value="${esc(e ? e.alias || '' : '')}" placeholder="例：Sample Hanako"><div class="small muted">カタカナで登録した外国籍の人は、本人が打てる書き方（ローマ字）も入れてください。どちらでも登録できます。</div></div>
       ${e ? '' : '<div class="alert info" style="grid-column:1/-1">部署と届け先は、本人が最初のログインの時に自分で選びます。</div>'}
       <div class="field" ${e ? '' : 'hidden'}><label class="f">部署</label><select class="input" id="dp"><option value="">（未設定）</option>${App.M.depts.filter((d) => d.active || (e && d.id === e.dept_id)).map((d) => `<option value="${d.id}" ${e && e.dept_id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
       <div class="field" ${e ? '' : 'hidden'}><label class="f">いつもの届け先 *</label><select class="input" id="st">${siteOpts(e ? e.site_id : activeSites()[0].id)}</select></div>
