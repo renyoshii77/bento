@@ -236,7 +236,7 @@ window.Store = (() => {
       const q = db.collection('orders').where('emp', '==', emp); let stop = false, live = false;
       const keep = (list) => (months ? list.filter((o) => months.includes(o.date.slice(0, 7))) : list);
       const viaRest = () => (months ? restOrders([eq('emp', emp), { fieldFilter: { field: { fieldPath: 'ym' }, op: 'IN', value: { arrayValue: { values: months.slice(0, 30).map((m) => ({ stringValue: m })) } } } }]) : restOrders([eq('emp', emp)]));
-      const fb = setTimeout(() => { if (!stop && !live) viaRest().catch(() => this.ordersOfEmp(emp, months)).then((o) => { if (!stop && !live) cb(keep(o)); }).catch(() => {}); }, 1500); // 1.5秒返事がなければ別の道で1回読む
+      const fb = setTimeout(() => { if (!stop && !live) viaRest().catch(() => { if (window.SIMULATE_STALL) throw new Error('stalled'); return this.ordersOfEmp(emp, months); }).then((o) => { if (!stop && !live) cb(keep(o)); }).catch(() => {}); }, 1500); // 1.5秒返事がなければ別の道で1回読む
       const onSnap = (s) => { if (stop || window.SIMULATE_STALL || (s.metadata.fromCache && !s.metadata.hasPendingWrites)) return; live = true; cb(keep(docs(s))); };
       let un = (months ? q.where('ym', 'in', months.slice(0, 30)) : q).onSnapshot({ includeMetadataChanges: true }, onSnap, () => {
         if (months) un = q.onSnapshot({ includeMetadataChanges: true }, onSnap, () => {});
@@ -261,7 +261,7 @@ window.Store = (() => {
     // （手元に残っている一部だけの結果は出さない）
     watchOrdersByDate(date, cb) {
       const q = db.collection('orders').where('date', '==', date); let stop = false, live = false;
-      const fb = setTimeout(() => { if (!stop && !live) restOrders([eq('date', date)]).catch(async () => docs(await q.get())).then((o) => { if (!stop && !live) cb(o); }).catch(() => {}); }, 1500); // 1.5秒返事がなければ別の道で1回読む
+      const fb = setTimeout(() => { if (!stop && !live) restOrders([eq('date', date)]).catch(async () => { if (window.SIMULATE_STALL) throw new Error('stalled'); return docs(await q.get()); }).then((o) => { if (!stop && !live) cb(o); }).catch(() => {}); }, 1500); // 1.5秒返事がなければ別の道で1回読む
       const un = q.onSnapshot({ includeMetadataChanges: true }, (s) => {
         if (stop || window.SIMULATE_STALL || (s.metadata.fromCache && !s.metadata.hasPendingWrites)) return; live = true; cb(docs(s));
       }, () => {});
