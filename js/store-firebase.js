@@ -317,7 +317,7 @@ window.Store = (() => {
     },
     async allOrders() { return docs(await db.collection('orders').get()); },
     // 終わってから日がたったメニュー表を消す（画像がたまり続けないように）
-    async cleanupMenus(keepDays = 21) {
+    async cleanupMenus(keepDays = 14) {
       const limit = L.addDays(L.jst().date, -keepDays); const old = (await this.menus()).filter((m) => m.date_to && m.date_to < limit);
       for (const m of old) await this.deleteMenu(m);
       return old.length;

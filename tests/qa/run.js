@@ -247,12 +247,12 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
 
 
   log('== 長く使うための仕組み');
-  await T('長期運用', '終わって3週間（21日）を過ぎたメニュー表は消え、それより新しいものと今週分は残る', async () => {
+  await T('長期運用', '最後の日から2週間（14日）を過ぎたメニュー表は消え、ちょうど14日のものと今週分は残る', async () => {
     const blob = new Blob(['x'], { type: 'image/png' }); const t = today;
-    await A.Store.uploadMenu({ date_from: addDays(t, -28), date_to: addDays(t, -22), title: 'old' }, blob);
+    await A.Store.uploadMenu({ date_from: addDays(t, -19), date_to: addDays(t, -15), title: 'old' }, blob);
     await A.Store.uploadMenu({ date_from: addDays(t, -20), date_to: addDays(t, -14), title: 'recent' }, blob);
     await A.Store.uploadMenu({ date_from: t, date_to: addDays(t, 6), title: 'now' }, blob);
-    const n = await A.Store.cleanupMenus(21); const left = (await A.Store.menus()).map((m) => m.title);
+    const n = await A.Store.cleanupMenus(14); const left = (await A.Store.menus()).map((m) => m.title);
     const chunks = (await A.db.collection('menu_chunks').get()).size;
     return expect(n === 1 && !left.includes('old') && left.includes('recent') && left.includes('now'), `消した${n}件・残り[${left.join(',')}]・画像の断片${chunks}件`);
   });
