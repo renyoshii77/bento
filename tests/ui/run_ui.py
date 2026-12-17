@@ -1,0 +1,143 @@
+"""お弁当発注 画面テスト（テストモードで実際にボタンを押して確かめる。本番のデータには触れない）
+使い方: python3 -m http.server 8766 を起動してから  python3 tests/ui/run_ui.py
+"""
+import sys, os
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ.get('BASE', 'http://localhost:8766')
+R = []
+def rec(name, ok, detail=''):
+    R.append((name, ok, detail)); print(('✔' if ok else '✖'), name, ('— ' + str(detail)) if detail else '', flush=True)
+
+def start(b, who='tA', vw=(390, 844)):
+    pg = b.new_page(viewport={'width': vw[0], 'height': vw[1]}); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(BASE + '/?test'); pg.wait_for_timeout(800)
+    pg.evaluate("()=>{try{Store.reset()}catch(e){}; try{localStorage.removeItem('bento_menu_clean')}catch(e){}}"); pg.reload(); pg.wait_for_timeout(800)
+    pg.click('#' + who); pg.wait_for_timeout(800)
+    return pg, errs
+
+def go(pg, path, wait=800): pg.evaluate(f"()=>App.go('{path}')"); pg.wait_for_timeout(wait)
+def close_modals(pg): pg.evaluate("()=>document.querySelectorAll('.modal-bg').forEach(m=>m.remove())")
+
+XSS = '<img src=x onerror="window.__x=(window.__x||0)+1">テスト'
+with sync_playwright() as p:
+    b = p.chromium.launch()
+
+    # 1. 全画面：開いてボタンを押してもエラーが出ない・横にはみ出さない
+    for who, pages in [('tA', ['/home','/order','/menu','/mypage','/history','/pickup','/profile','/password','/admin','/admin/daily','/admin/sheet','/admin/monthly','/admin/employees','/admin/calendar','/admin/menus','/admin/depts','/admin/settings']),
+                       ('tU', ['/home','/order','/menu','/mypage','/history','/pickup','/profile','/password'])]:
+        for vw in [(360, 740), (390, 844), (1366, 768)]:
+            pg, errs = start(b, who, vw)
+            if who == 'tA':
+                pg.evaluate("async(x)=>{ await Store.createEmployee({emp_no:'0999',name:x,alias:x,role:'user',site_id:'1'},'abcd').catch(()=>{}); const t=L.jst().date; await L.placeOrders(Store.me(),{emp:'0999',site_id:'1',items:[{date:t,type_id:'1'},{date:L.addDays(t,1),type_id:'2',shift:'night'}],adminOverride:true}).catch(()=>{}); }", XSS)
+            over = []; pressed = 0
+            for path in pages:
+                go(pg, path, 600)
+                if pg.evaluate("()=>document.documentElement.scrollWidth>window.innerWidth+1"): over.append(path)
+                skip = ['ログアウト','やめる','最初に戻す','削除','取消','無効化','キャンセル','消す','全部','再登録','有効化','Excel','CSV','印刷','アップロード','写真','保存','反映','登録','変更する']
+                n = pg.locator('main button:visible').count()
+                for i in range(min(n, 20)):
+                    bt = pg.locator('main button:visible').nth(i)
+                    try: label = bt.inner_text(timeout=400).strip()
+                    except Exception: continue
+                    if not label or any(s in label for s in skip): continue
+                    try: bt.click(timeout=1200); pressed += 1
+                    except Exception: pass
+                    pg.wait_for_timeout(150); close_modals(pg)
+                    if pg.evaluate("()=>location.hash") != '#' + path: go(pg, path, 400)
+            tag = f"{'管理者' if who == 'tA' else '一般'} {vw[0]}px"
+            rec(f'{tag}：全画面でボタンを押してもエラーなし', not errs, f'{pressed}個押した ' + '; '.join(errs[:2]))
+            rec(f'{tag}：横にはみ出す画面なし', not over, ','.join(over))
+            if who == 'tA': rec(f'{tag}：名前に仕込んだスクリプトが動かない', pg.evaluate("()=>window.__x||0") == 0)
+            pg.close()
+
+    def section(name, fn):
+        try: fn()
+        except Exception as ex: rec(name + '（途中で止まった）', False, str(ex).splitlines()[0][:150])
+    # 2. 日別注文者一覧：締切後に 取消・変更・代理チェック が効く
+    def s58():
+        pg, errs = start(b)
+        pg.evaluate("async()=>{ await Store.saveSettings({deadline_min:0, night_deadline_min:0}); await Store.master(true); }")
+        t = pg.evaluate("()=>L.jst().date"); go(pg, f'/admin/daily?date={t}', 1200)
+        q = lambda js: pg.evaluate(f"async()=>{{const os=await Store.ordersRange('{t}','{t}'); {js} }}")
+        oid = pg.locator('button[data-a="cancel"]:visible').first.get_attribute('data-id')
+        pg.locator('button[data-a="cancel"]:visible').first.click(); pg.wait_for_timeout(300)
+        pg.locator('.modal textarea').first.fill('誤発注'); pg.locator('.modal button[data-a="ok"]').click(); pg.wait_for_timeout(700)
+        rec('締切後：管理者が「取消」で取り消せる', q(f"return os.find(o=>o.id==='{oid}').status") == 'cancelled')
+        oid2 = pg.locator('button[data-a="edit"]:visible').first.get_attribute('data-id')
+        before = q(f"return os.find(o=>o.id==='{oid2}').type_id")
+        pg.locator('button[data-a="edit"]:visible').first.click(); pg.wait_for_timeout(300)
+        new = '1' if before != '1' else '2'; pg.select_option('#et', new); pg.locator('.modal button[data-a="ok"]').click(); pg.wait_for_timeout(700)
+        after = q(f"const o=os.find(o=>o.id==='{oid2}'); return [o.type_id,o.price]")
+        rec('締切後：管理者が「変更」で種類と金額を変えられる（受け取り済みでも）', after[0] == new, after)
+        if pg.locator('button[data-a="pick"]:visible').count():
+            n0 = pg.locator('button[data-a="pick"]:visible').count()
+            pg.locator('button[data-a="pick"]:visible').first.click(); pg.wait_for_timeout(300); pg.locator('.modal button[data-a="ok"]').click(); pg.wait_for_timeout(700)
+            rec('管理者の「代理チェック」が効く', pg.locator('button[data-a="pick"]:visible').count() == n0 - 1)
+        rec('日別一覧：キャンセルした人は最初は出ない', 'キャンセル 1件は非表示' in pg.locator('#sum').inner_text())
+        pg.check('#f_showcx'); pg.wait_for_timeout(300)
+        rec('日別一覧：「キャンセルした人も出す」で出る', pg.locator('#tbl >> text=✕ 取消').count() >= 1)
+        # キャンセルだけの人（架空の「取消花子」）を作って、月別集計に出ないことを確かめる
+        pg.evaluate("""async()=>{ await Store.createEmployee({emp_no:'0998',name:'取消花子',role:'user',site_id:'1'},'abcd').catch(()=>{});
+          let d=L.addDays(L.jst().date,1); while([0,6].includes(L.weekday(d))) d=L.addDays(d,1);
+          await L.placeOrders(Store.me(),{emp:'0998',site_id:'1',items:[{date:d,type_id:'1'}],adminOverride:true});
+          const o=(await Store.ordersOfEmp('0998')).find(x=>x.date===d); await L.cancelOrder(Store.me(),o,'test'); }""")
+        go(pg, '/admin/monthly', 1000)
+        for _ in range(3):
+            if '集計中' in pg.locator('main').inner_text(): break
+            pg.locator('main button:visible', has_text='›').first.click(); pg.wait_for_timeout(700)
+        txt = pg.locator('main').inner_text()
+        rec('月別集計：キャンセルだけの人は出ない', '集計中' in txt and '取消花子' not in txt)
+        rec('ここまでエラーなし', not errs, '; '.join(errs[:2])); pg.close()
+
+    section('日別注文者一覧', s58)
+    # 3. 注文ボタンの連打で確認画面も注文も1つだけ
+    def s95():
+        pg, errs = start(b, 'tU'); go(pg, '/order', 900)
+        cells = pg.locator('.day[data-date]'); picked = False
+        for i in range(cells.count()):
+            try:
+                cells.nth(i).click(timeout=600); pg.wait_for_timeout(120)
+                if pg.locator('#goConfirm').count(): picked = True; break
+                close_modals(pg)
+            except Exception: pass
+        if picked:
+            cnt = lambda: pg.evaluate("async()=>(await Store.ordersOfEmp(Store.me().emp)).filter(o=>o.status==='active').length")
+            c0 = cnt(); pg.evaluate("()=>{const b=document.querySelector('#goConfirm'); for(let i=0;i<5;i++) b.click();}"); pg.wait_for_timeout(400)
+            rec('注文ボタン5回連打で確認画面は1つ', pg.locator('.modal-bg').count() == 1)
+            pg.evaluate("()=>{const b=document.querySelector('.modal-bg [data-a=ok]'); for(let i=0;i<5;i++) b&&b.click();}"); pg.wait_for_timeout(1200)
+            rec('確定ボタン5回連打でも注文は1件', cnt() - c0 == 1, f'{c0}→{cnt()}')
+        else: rec('注文できる日が見つかった', False)
+        pg.close()
+
+    section('注文の連打', s95)
+    # 4. メニュー担当：メニュー表登録だけ開ける
+    def s115():
+        pg, errs = start(b); pg.evaluate("async()=>{ await Store.updateEmployee('E0001',{menu_editor:true}); }")
+        pg.evaluate("()=>App.logout()"); pg.wait_for_timeout(700); pg.click('#tU'); pg.wait_for_timeout(900)
+        pg.click('.menubtn'); pg.wait_for_timeout(300)
+        rec('メニュー担当：☰にメニュー表登録だけ出る', pg.locator('nav.side a[href="#/admin/menus"]').count() == 1 and pg.locator('nav.side a[href="#/admin/employees"]').count() == 0)
+        pg.evaluate("()=>document.body.classList.remove('navopen')")
+        go(pg, '/admin/employees'); rec('メニュー担当：他の管理画面はホームに戻される', pg.evaluate("()=>location.hash") in ('#/home', ''))
+        pg.close()
+
+    section('メニュー担当', s115)
+    # 5. 古いメニューの自動削除・カレンダー未登録の知らせ
+    def s126():
+        pg, errs = start(b)
+        pg.evaluate("""async()=>{ const t=L.jst().date; const bl=new Blob(['x'],{type:'image/png'});
+          await Store.uploadMenu({date_from:L.addDays(t,-100),date_to:L.addDays(t,-94),title:'old'},bl); await Store.uploadMenu({date_from:t,date_to:L.addDays(t,6),title:'now'},bl);
+          for (const d of Object.keys(await Store.calendar('2000-01-01','2100-12-31'))) await Store.setCalendarDay(d,null);
+          localStorage.removeItem('bento_menu_clean'); }""")
+        go(pg, '/admin/settings', 300); go(pg, '/home', 1500)
+        titles = pg.evaluate("async()=>(await Store.menus()).map(m=>m.title)")
+        rec('古いメニュー表は自動で消え、今週分は残る', 'old' not in titles and 'now' in titles, titles)
+        rec('会社カレンダー未登録の知らせが出る', '会社カレンダー' in pg.locator('#calWarn').inner_text())
+        rec('ここまでエラーなし（メニュー・カレンダー）', not errs, '; '.join(errs[:2])); pg.close()
+    section('メニュー・カレンダー', s126)
+    b.close()
+
+bad = [r for r in R if not r[1]]
+print(f'合計 {len(R)}件・成功 {len(R) - len(bad)}・失敗 {len(bad)}')
+sys.exit(1 if bad else 0)

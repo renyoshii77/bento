@@ -1,0 +1,24 @@
+name: UI test (test mode only)
+# アプリの画面を直したら自動で動く。テストモードでボタンを押して確かめる（本番のデータには触れない）
+on:
+  push:
+    branches: [main]
+    paths: ['js/**', 'css/**', 'index.html', 'tests/ui/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install
+        run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Run UI tests
+        run: |
+          python -m http.server 8766 >/dev/null 2>&1 &
+          sleep 2
+          python tests/ui/run_ui.py
