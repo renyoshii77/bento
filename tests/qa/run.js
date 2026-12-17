@@ -291,6 +291,24 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     await M.close(); await N.close();
   }
 
+
+  log('== 管理者の画面（その日の全員の注文）');
+  await T('管理者画面', '次の日の注文が最初から全員分出て、新しい注文もすぐ反映される', async () => {
+    const d = futureDays[37];
+    for (const i of [70, 71, 72]) { const c = await client(); await c.login(pad(i), String(1000 + i)); await c.L.placeOrders(c.me, { emp: pad(i), site_id: '1', items: [{ date: d, type_id: '1' }] }); await c.close(); }
+    // 管理者の手元には自分の注文だけがある状態にしてから、その日の一覧を開く
+    const V = await client(); await V.login('9001', 'adm1n');
+    await V.L.placeOrders(V.me, { emp: '9001', site_id: '1', items: [{ date: d, type_id: '2' }], adminOverride: true }).catch(() => {});
+    await new Promise((res) => { const un = V.Store.watchOrdersOfEmp('9001', () => { un(); res(); }, [d.slice(0, 7)]); });
+    const seen = [];
+    const un = V.Store.watchOrdersByDate(d, (o) => seen.push(o.length));
+    await new Promise((r) => setTimeout(r, 3000));
+    const c = await client(); await c.login(pad(73), String(1073)); await c.L.placeOrders(c.me, { emp: pad(73), site_id: '1', items: [{ date: d, type_id: '1' }] }); await c.close();
+    await new Promise((r) => setTimeout(r, 3000)); un(); await V.close();
+    const total = (await A.Store.ordersRange(d, d)).length;
+    return expect(seen.length >= 2 && seen[0] === total - 1 && seen[seen.length - 1] === total, `表示された人数の変化 ${seen.join('→')}（実際は ${total - 1}→${total}）`);
+  });
+
   log('== 同時アクセス（テスト用データベース上での測定）');
   const LOAD = [10, 30, 50, 100, 200, 300, 500, 1000]; metrics.load = [];
   const users = Array.from({ length: 299 }, (_, i) => i + 2).filter((i) => i !== 10 && i !== 11 && i !== 5);

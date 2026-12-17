@@ -32,6 +32,8 @@
   // ================= ホーム =================
   P['/home'] = async (el) => {
     const now = L.jst();
+    // 管理者は社員名簿を最初から並行して読む（読み終わるまで画面を待たせない）
+    const empP = App.me.role === 'admin' ? Store.employees().catch(() => []) : null;
     const cal = await Store.calendar(now.date, L.addDays(now.date, 20));
     const today = L.dayInfo(now.date, cal);
     let next = null; for (let i = 1; i <= 20; i++) { const d = L.addDays(now.date, i); if (L.dayInfo(d, cal).orderable) { next = d; break; } }
@@ -66,7 +68,7 @@
       drawPhone();
     };
     if (isAdmin) {
-      em = new Map((await Store.employees()).map((e) => [e.id, e]));
+      if (!em.size) em = new Map((await empP).map((e) => [e.id, e]));
       try { if (!localStorage.getItem('bento_nk_fix3')) Store.fixNameKeys().then(() => localStorage.setItem('bento_nk_fix3', '1')).catch(() => {}); } catch (_) {}
       // 古い注文への「月」の印付けは完了済み。新しい端末で全件を読み直さないよう、自動実行はやめた
       // 1日1回：古いメニュー表を消す

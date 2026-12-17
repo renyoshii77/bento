@@ -34,11 +34,23 @@ window.Store = (() => {
       // テストでは名前付きで複数の利用者を同時に動かし、テスト用データベース（エミュレーター）につなぐ
       const app = window.FIREBASE_APP_NAME ? firebase.initializeApp(window.FIREBASE_CONFIG, window.FIREBASE_APP_NAME) : firebase.initializeApp(window.FIREBASE_CONFIG);
       auth = app.auth(); db = app.firestore();
+      // iPhoneのホーム画面アプリでは、Firebaseからの返事が画面をタップするまで届かないことがあるため、確実に届く通信方式にする
+      if (!window.FIREBASE_EMULATOR) { try { db.settings({ experimentalForceLongPolling: true, merge: true }); } catch (_) {} }
       if (window.FIREBASE_EMULATOR) { auth.useEmulator(`http://${window.FIREBASE_EMULATOR}:9099`, { disableWarnings: true }); db.useEmulator(window.FIREBASE_EMULATOR, 8080); }
       // ログインはアプリ（タブ）を閉じるまで。次に開いた時は必ずパスワードを聞く
       try { await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); } catch (_) {}
-      // 注文・従業員などのデータはスマホに残さない（アプリを閉じたら消える）。前の版で残した分は、ここで消す
-      try { await db.clearPersistence(); } catch (_) {}
+      // 注文・従業員などのデータはスマホに残さない（アプリを閉じたら消える）。前の版で残した分は、表示を待たせずに裏で1回だけ消す
+      try {
+        if (!localStorage.getItem('bento_idb_cleared') && window.indexedDB) {
+          setTimeout(async () => {
+            try {
+              const list = indexedDB.databases ? await indexedDB.databases() : [];
+              list.filter((d) => d.name && d.name.startsWith('firestore/')).forEach((d) => { try { indexedDB.deleteDatabase(d.name); } catch (_) {} });
+              localStorage.setItem('bento_idb_cleared', '1');
+            } catch (_) {}
+          }, 3000);
+        }
+      } catch (_) {}
     },
     async needsSetup() { return !(await db.doc('config/setup').get()).exists; },
     onUser(cb) {
@@ -218,7 +230,16 @@ window.Store = (() => {
       return need.length;
     },
     async ordersRange(from, to) { return docs(await db.collection('orders').where('date', '>=', from).where('date', '<=', to).get()); },
-    watchOrdersByDate(date, cb) { return db.collection('orders').where('date', '==', date).onSnapshot((s) => cb(docs(s)), () => {}); },
+    // その日の全員の注文。手元に残っている一部だけの結果では出さず、Firebaseからの返事を待って出す（8秒来なければ手元の分を出す）
+    watchOrdersByDate(date, cb) {
+      let server = false, last = null;
+      const t = setTimeout(() => { if (!server && last) cb(docs(last)); }, 8000);
+      const un = db.collection('orders').where('date', '==', date).onSnapshot({ includeMetadataChanges: true }, (s) => {
+        last = s; if (s.metadata.fromCache && !server) return;
+        server = true; cb(docs(s));
+      }, () => {});
+      return () => { clearTimeout(t); un(); };
+    },
 
     // ---------- 従業員（管理者） ----------
     async employees(force) {
