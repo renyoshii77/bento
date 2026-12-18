@@ -101,7 +101,7 @@ service cloud.firestore {
       allow create, update: if active() && request.resource.data.emp == myEmp()
         && request.resource.data.keys().hasOnly(['emp', 'token', 'updated_at'])
         && request.resource.data.token is string && request.resource.data.token.size() < 1000;
-      allow delete: if active() && resource.data.emp == myEmp();
+      allow delete: if isAdmin() || (active() && resource.data.emp == myEmp());
     }
     match /orders/{id} {
       allow read: if isAdmin() || (active() && (resource == null || resource.data.emp == myEmp()));
