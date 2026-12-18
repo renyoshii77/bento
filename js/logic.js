@@ -55,6 +55,8 @@ const L = {
   err(msg) { const e = new Error(msg); e.user = true; return e; },
 
   // ---------- 注文操作（Store を通して保存） ----------
+  // 最後に注文した時刻（キャンセル後に頼み直した注文は、頼み直した時刻）
+  orderedAt(o) { const l = (o.log || []).filter((x) => x && (x.action === '注文' || x.action === '管理者が追加') && x.at); return l.length ? l[l.length - 1].at : (o.created_at || ''); },
   logEntry(me, action, extra = {}) { return { at: L.jst().datetime, by: me.name, action, ...extra }; },
 
   // 社員番号のそろえ方：全角→半角、数字だけなら4桁にそろえる（294・00294 → 0294）
@@ -106,7 +108,7 @@ const L = {
       const base = { emp, ...(person && person.name ? { emp_name: person.name, dept_id: person.dept_id || null } : {}), date: it.date, ym: it.date.slice(0, 7), hidden: false, shift: it.shift === 'night' ? 'night' : 'day', site_id: String(site_id), type_id: String(it.type_id), price: t.price, status: 'active', cancel_reason: null, cancelled_at: null, pickup_at: null, pickup_by: null, updated_at: now.datetime };
       try {
         const to = `${t.name}（${L.shiftLabel(base.shift)}）`;
-        if (ex) await Store.updateOrder(ex.id, { ...base, log: [...(ex.log || []), L.logEntry(me, action, { to })] }); // キャンセル後の再注文
+        if (ex) await Store.updateOrder(ex.id, { ...base, created_at: now.datetime, log: [...(ex.log || []), L.logEntry(me, action, { to })] }); // キャンセル後の再注文
         else await Store.createOrder(`${emp}_${it.date}`, { ...base, created_at: now.datetime, created_by: me.emp, log: [L.logEntry(me, action, { to })] });
         done.push({ ...base, type_name: t.name });
       } catch (e) { failed.push(`${it.date}（${e.message}）`); }

@@ -153,6 +153,22 @@ with sync_playwright() as p:
         rec('PC左メニュー：選んでも先頭に戻らない', before > 0 and before - after <= 20 and pg.evaluate("()=>App.route().path") == '/admin/employees', f'{before}→{after}')
         pg.close()
     if not DEVICE: section('PC左メニュー', s_side)
+    # 7. キャンセル後に頼み直した注文は、日別注文者一覧に頼み直した時刻が出る
+    def s_reorder():
+        pg, errs = start(b, 'tA', (1366, 768))
+        r = pg.evaluate("""async()=>{ await Store.createEmployee({emp_no:'0998',name:'サンプル ハナコ',alias:'',role:'user',site_id:'1'},'abcd').catch(()=>{});
+          const d=L.addDays(L.jst().date,1); const who={name:'サンプル ハナコ',dept_id:'1'};
+          await L.placeOrders(Store.me(),{emp:'0998',site_id:'1',items:[{date:d,type_id:'1'}],adminOverride:true,who});
+          let o=(await Store.ordersRange(d,d)).find(x=>x.emp==='0998'); await L.cancelOrder(Store.me(),o,'テスト');
+          await L.placeOrders(Store.me(),{emp:'0998',site_id:'1',items:[{date:d,type_id:'1'}],adminOverride:true,who});
+          o=(await Store.ordersRange(d,d)).find(x=>x.emp==='0998'); const okNew=o.status==='active' && o.created_at===L.orderedAt(o);
+          await Store.updateOrder(o.id,{created_at:'2026-01-01 00:00:00'});  // 直す前の古い注文と同じ状態にする
+          return {d, okNew, at:L.orderedAt(o).slice(5,16)}; }""")
+        go(pg, f"/admin/daily?date={r['d']}", 1200)
+        txt = pg.locator('#main').inner_text()
+        rec('キャンセル後の頼み直し：注文日時が新しくなり、前からある注文も一覧に頼み直した時刻が出る', r['okNew'] and r['at'] in txt and '01-01 00:00' not in txt, r)
+        rec('ここまでエラーなし（頼み直し）', not errs, '; '.join(errs[:2])); pg.close()
+    section('頼み直し', s_reorder)
     b.close()
 
 bad = [r for r in R if not r[1]]

@@ -104,7 +104,7 @@
       $('#sum', el).textContent = `${hid ? `キャンセル ${hid}件は非表示・` : ''}${r.length}件（注文 ${actv.length} / 受け取り済み ${actv.filter((o) => o.pickup_at).length} / 未受け取り ${actv.filter((o) => !o.pickup_at).length} / 合計 ${yen(actv.reduce((s, o) => s + o.price, 0))}）`;
       $('#tbl', el).innerHTML = `<table class="t"><thead><tr><th>勤務</th><th>社員番号</th><th>氏名</th><th>部署</th><th>届け先</th><th>注文内容</th><th class="n">金額</th><th>注文日時</th><th>状態</th><th>受け取り</th><th>操作</th></tr></thead><tbody>
         ${r.map((o) => `<tr><td>${L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '<span class="chip none">☀️ 日勤</span>'}</td><td>${esc(o.emp)}</td><td class="nowrap">${esc(o.e.name)}</td><td>${esc(App.dept(o.e.dept_id))}</td><td>${esc(App.site(o.site_id))}</td>
-          <td class="nowrap"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span>${esc(App.type(o.type_id).name)}</td><td class="n">${yen(o.price)}</td><td class="small nowrap">${esc((o.created_at || '').slice(5, 16))}</td>
+          <td class="nowrap"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span>${esc(App.type(o.type_id).name)}</td><td class="n">${yen(o.price)}</td><td class="small nowrap">${esc(L.orderedAt(o).slice(5, 16))}</td>
           <td>${o.status === 'active' ? '<span class="chip ok">● 注文済み</span>' : `<span class="chip cancel">✕ 取消</span>${o.cancel_reason ? `<div class="small muted">${esc(o.cancel_reason)}</div>` : ''}`}</td>
           <td class="nowrap">${o.status !== 'active' ? '-' : o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未</span>'}</td>
           <td class="nowrap">${o.status === 'active' ? `${o.pickup_at ? `<button class="btn sm" data-a="unpick" data-id="${o.id}">チェック取消</button>` : `<button class="btn sm" data-a="pick" data-id="${o.id}">代理チェック</button>`}<button class="btn sm" data-a="edit" data-id="${o.id}">変更</button><button class="btn sm danger" data-a="cancel" data-id="${o.id}">取消</button>` : ''}<button class="btn sm" data-a="log" data-id="${o.id}">履歴</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted center">該当する注文はありません</td></tr>'}</tbody></table>`;
@@ -123,7 +123,7 @@
     $$('input,select', el).forEach((i) => i.addEventListener(i.id === 'f_q' ? 'input' : 'change', () => { const d = f.date; read(); if (d !== f.date) watch(); else draw(); }));
     const exp = async (fmt) => {
       read(); const H = ['勤務', '社員番号', '氏名', '部署', '届け先', '注文内容', '金額', '注文日時', '状態', '受け取り日時'];
-      const R = rows().map((o) => [L.shiftLabel(L.shiftOf(o)), o.emp, o.e.name, App.dept(o.e.dept_id), App.site(o.site_id), App.type(o.type_id).name, o.price, o.created_at, o.status === 'active' ? '注文済み' : 'キャンセル', o.pickup_at || '']);
+      const R = rows().map((o) => [L.shiftLabel(L.shiftOf(o)), o.emp, o.e.name, App.dept(o.e.dept_id), App.site(o.site_id), App.type(o.type_id).name, o.price, L.orderedAt(o), o.status === 'active' ? '注文済み' : 'キャンセル', o.pickup_at || '']);
       const name = `注文者一覧_${f.date}`;
       if (fmt === 'csv') App.download(new Blob([L.csv(H, R)], { type: 'text/csv' }), name + '.csv'); else App.download(await L.xlsx(name, H, R), name + '.xlsx');
     };
@@ -595,7 +595,7 @@
         const [orders, emps, cal] = await Promise.all([Store.ordersRange(from, to), Store.employees(true), Store.calendar(from, to)]);
         const em = new Map(emps.map((e) => [e.id, e]));
         const blob = await L.xlsxBook([
-          { name: '注文', headers: ['日付', '社員番号', '氏名', '届け先', '種類', '金額', '状態', '受け取り', 'キャンセル理由', '注文日時'], rows: orders.sort((a, b) => (a.date < b.date ? -1 : 1)).map((o) => [o.date, o.emp, (em.get(o.emp) || {}).name || '', App.site(o.site_id), App.type(o.type_id).name, o.price, o.status === 'active' ? '注文' : 'キャンセル', o.pickup_at || '', o.cancel_reason || '', o.created_at || '']) },
+          { name: '注文', headers: ['日付', '社員番号', '氏名', '届け先', '種類', '金額', '状態', '受け取り', 'キャンセル理由', '注文日時'], rows: orders.sort((a, b) => (a.date < b.date ? -1 : 1)).map((o) => [o.date, o.emp, (em.get(o.emp) || {}).name || '', App.site(o.site_id), App.type(o.type_id).name, o.price, o.status === 'active' ? '注文' : 'キャンセル', o.pickup_at || '', o.cancel_reason || '', L.orderedAt(o)]) },
           { name: '従業員', headers: ['社員番号', '氏名', '部署', '届け先', '権限', '状態'], rows: emps.map((e) => [e.id, e.name, App.dept(e.dept_id), App.site(e.site_id), e.role === 'admin' ? '管理者' : '一般', e.active ? '有効' : '無効']) },
           { name: '会社カレンダー', headers: ['日付', '区分', '注文可否', '備考'], rows: Object.values(cal).sort((a, b) => (a.date < b.date ? -1 : 1)).map((c) => [c.date, c.day_type, c.orderable ? '可' : '不可', c.note || '']) },
         ]);

@@ -110,6 +110,11 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     await U.L.placeOrders(U.me, { emp: '0001', site_id: '1', items: [{ date: futureDays[0], type_id: '1' }] });
     o = (await U.Store.ordersOfEmp('0001')).find((x) => x.id === o1.id); return expect(c1 && o.status === 'active' && o.price === 450, o.status);
   });
+  await T('注文', 'キャンセル後に頼み直すと、注文日時が頼み直した時刻になる', async () => {
+    const o = (await U.Store.ordersOfEmp('0001')).find((x) => x.id === o1.id); const last = (o.log || []).filter((x) => x.action === '注文').pop();
+    const old = { created_at: '2026-12-15 19:10:00', log: [{ at: '2026-12-15 19:10:00', action: '注文' }, { at: '2026-12-16 07:00:00', action: 'キャンセル' }, { at: '2026-12-18 07:12:00', action: '注文' }] };
+    return expect(last && o.created_at === last.at && U.L.orderedAt(o) === last.at && U.L.orderedAt(old) === '2026-12-18 07:12:00', `注文日時 ${o.created_at}・最後の注文 ${last && last.at}・前からある注文の表示 ${U.L.orderedAt(old)}`);
+  });
   await T('注文', '夜勤で注文すると夜勤の印が付く', async () => { await U.L.placeOrders(U.me, { emp: '0001', site_id: '1', items: [{ date: futureDays[30], type_id: '1', shift: 'night' }] }); const o = (await U.Store.ordersOfEmp('0001')).find((x) => x.date === futureDays[30]); return expect(o && o.shift === 'night'); });
   await T('注文', '価格を変えても過去の注文の金額は変わらない', async () => {
     await A.Store.setPrice('1', 500); A.Store.master(true);
