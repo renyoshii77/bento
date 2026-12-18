@@ -108,7 +108,7 @@ const L = {
       const base = { emp, ...(person && person.name ? { emp_name: person.name, dept_id: person.dept_id || null } : {}), date: it.date, ym: it.date.slice(0, 7), hidden: false, shift: it.shift === 'night' ? 'night' : 'day', site_id: String(site_id), type_id: String(it.type_id), price: t.price, status: 'active', cancel_reason: null, cancelled_at: null, pickup_at: null, pickup_by: null, updated_at: now.datetime };
       try {
         const to = `${t.name}（${L.shiftLabel(base.shift)}）`;
-        if (ex) await Store.updateOrder(ex.id, { ...base, created_at: now.datetime, log: [...(ex.log || []), L.logEntry(me, action, { to })] }); // キャンセル後の再注文
+        if (ex) { const le = L.logEntry(me, action, { to }); await Store.updateOrder(ex.id, { ...base, created_at: le.at, log: [...(ex.log || []), le] }); } // キャンセル後の再注文（注文日時と履歴の時刻をそろえる）
         else await Store.createOrder(`${emp}_${it.date}`, { ...base, created_at: now.datetime, created_by: me.emp, log: [L.logEntry(me, action, { to })] });
         done.push({ ...base, type_name: t.name });
       } catch (e) { failed.push(`${it.date}（${e.message}）`); }

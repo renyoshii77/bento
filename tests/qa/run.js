@@ -361,7 +361,7 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     return expect(own && other && extra && read && delOther && adminRead && delOwn, `自分:${own}・他人名義:拒否${other}・余計な項目:拒否${extra}・読み取り:拒否${read}・他人が削除:拒否${delOther}・管理者が読める:${adminRead}・自分で削除:${delOwn}`);
   });
   await T('通知', '12:30の通知は、頼んでいて受け取りがまだの人（日勤）の端末にだけ送る', async () => {
-    const R = require('../../tools/pickup-reminder'); const d = futureDays[40]; const now = '2026-12-18 10:00:00';
+    const R = require('../../tools/pickup-reminder'); const d = futureDays[39]; const now = '2026-12-18 10:00:00';
     const emps = (await A.Store.employees(true)); const who = (n) => emps.find((x) => x.id === n);
     const add = (n, shift) => A.L.placeOrders(A.me, { emp: n, who: who(n), site_id: '1', items: [{ date: d, type_id: '1', shift }], adminOverride: true });
     await add('0090'); await add('0091'); await add('0092', 'night'); await add('0093'); await add('0094');
