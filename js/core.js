@@ -106,7 +106,7 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/18 11:00',
+  VERSION: '12/18 12:00',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   pushInfo() {
     const st = Store.pushState ? Store.pushState() : 'unsupported';
@@ -275,5 +275,5 @@ const App = {
       location.reload();
     };
   },
-  async logout() { await Store.logout(); App._h = '/home'; },
+  async logout() { await Store.logout(true); App._h = '/home'; },
 };

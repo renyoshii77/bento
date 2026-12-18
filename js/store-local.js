@@ -58,7 +58,7 @@ window.Store = (() => {
     async pushOn() { D.push = D.push || {}; D.push[me.emp] = { emp: me.emp, token: 'demo', updated_at: L.jst().datetime }; save(); },
     async pushOff() { if (D.push && me) delete D.push[me.emp]; save(); },
     async pushRefresh() {},
-    async logout() { try { if (D.push && me) { delete D.push[me.emp]; save(); } } catch (_) {} try { localStorage.removeItem(KEY + '_me'); } catch (_) {} me = null; userCbs.forEach((cb) => cb(null)); },
+    async logout(byUser) { try { if (byUser && D.push && me) { delete D.push[me.emp]; save(); } } catch (_) {} try { localStorage.removeItem(KEY + '_me'); } catch (_) {} me = null; userCbs.forEach((cb) => cb(null)); },
     async publicLists() { const f = (c) => list(c).filter((x) => x.active); return { sites: f('sites'), depts: f('depts') }; },
     async register(empNo, name, pw, prof = {}) {
       const e = D.employees[L.empNoAlts(empNo).find((k) => D.employees[k])];

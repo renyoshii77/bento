@@ -176,6 +176,8 @@ with sync_playwright() as p:
         card = pg.locator('#pushCard').count() == 1
         pg.click('#pushOn'); pg.wait_for_timeout(900)
         on = pg.evaluate("()=>Store.pushState()") == 'on' and pg.locator('#pushCard').count() == 0
+        pg.evaluate("()=>Store.logout()"); pg.wait_for_timeout(700); pg.click('#tU'); pg.wait_for_timeout(900)
+        keep = pg.evaluate("()=>Store.pushState()") == 'on'
         go(pg, '/mypage', 1000)
         txt = pg.locator('#pushBox').inner_text()
         pg.click('#pushOff2'); pg.wait_for_timeout(800)
@@ -184,6 +186,9 @@ with sync_playwright() as p:
         later = pg.locator('#pushCard').count() == 0
         go(pg, '/mypage', 500); go(pg, '/home', 1000); later = later and pg.locator('#pushCard').count() == 0
         rec('通知：ホームの案内からオンにでき、マイページでオフにできる・「今はしない」で案内が消える', card and on and 'オンになっています' in txt and off and later, dict(card=card, on=on, off=off, later=later))
+        rec('通知：しばらく使わず自動でログアウトしても、オンのまま（毎回押さなくてよい）', keep)
+        go(pg, '/mypage', 800); pg.click('#pushOn2'); pg.wait_for_timeout(700); pg.evaluate("()=>App.logout()"); pg.wait_for_timeout(700); pg.click('#tU'); pg.wait_for_timeout(900)
+        rec('通知：自分で「ログアウト」を押した時はオフになる', pg.evaluate("()=>Store.pushState()") == 'off')
         rec('ここまでエラーなし（通知）', not errs, '; '.join(errs[:2])); pg.close()
     section('通知', s_push)
     b.close()

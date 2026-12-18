@@ -170,7 +170,7 @@ window.Store = (() => {
         throw L.err(e.code === 'permission-denied' ? '社員番号と氏名が登録内容と一致しません（会社に登録している名前で入れてください）' : friendly(e).message);
       }
     },
-    async logout() { try { const p = pushLS(); if (p && me && p.emp === me.emp) await this.pushOff(); } catch (_) {} return auth.signOut(); }, // ログアウトしたら、この端末には通知を送らない
+    async logout(byUser) { if (byUser) { try { const p = pushLS(); if (p && me && p.emp === me.emp) await this.pushOff(); } catch (_) {} } return auth.signOut(); }, // 自分でログアウトした時だけ通知を止める（しばらく使わず自動でログアウトした時は届くまま）
     async changePassword(cur, next) {
       return wrap(async () => {
         const u = auth.currentUser;
