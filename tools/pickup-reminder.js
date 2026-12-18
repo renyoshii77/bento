@@ -46,7 +46,7 @@ if (require.main === module) {
     return out;
   };
   (async () => {
-    if (process.env.CHECK) {
+    if (process.env.CHECK === '1') {
       // 試し：実際には送らない。送る相手の数と、送る仕組みにつながるかだけ確かめる
       const emps = await targets(db, todayJST());
       const devices = (await db.collection('push_tokens').get()).docs.filter((d) => emps.has(d.data().emp)).length;

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       check:
-        description: 試し（1＝送らずに、相手の数と接続だけ確かめる）
+        description: 試し（1＝送らずに、相手の数と接続だけ確かめる／0＝本当に送る）
         required: false
         default: '1'
 jobs:
