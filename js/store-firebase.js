@@ -49,13 +49,52 @@ window.Store = (() => {
     settingsCache = (await db.doc('config/settings').get()).data() || { deadline: '08:30', deadline_min: 510 }; settingsAt = Date.now(); return settingsCache;
   };
 
+  // ===== 受け取り忘れの通知（プッシュ通知） =====
+  let fapp = null, msgP = null;
+  const loadMsg = () => msgP || (msgP = new Promise((res, rej) => {
+    if (firebase.messaging) return res();
+    const sc = document.createElement('script'); sc.src = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js';
+    sc.onload = res; sc.onerror = () => { msgP = null; rej(L.err('通知の部品を読み込めませんでした。電波のよいところでもう一度試してください')); }; document.head.appendChild(sc);
+  }));
+  const hex = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 40);
+  const pushToken = async () => { await loadMsg(); return fapp.messaging().getToken({ serviceWorkerRegistration: await navigator.serviceWorker.ready }); };
+  const savePush = async (token) => {
+    const id = await hex(token);
+    await db.doc('push_tokens/' + id).set({ emp: me.emp, token, updated_at: L.jst().datetime });
+    try { localStorage.setItem('bento_push', JSON.stringify({ emp: me.emp, id, date: L.jst().date })); } catch (_) {}
+  };
+  const pushLS = () => LS.get('bento_push');
+
   return {
     mode: 'firebase',
+    // on=この端末で通知オン / off / denied=ブロック中 / ios-browser=ホーム画面のアプリから開けばオンにできる / unsupported
+    pushState() {
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+      if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return ios && !standalone ? 'ios-browser' : 'unsupported';
+      if (Notification.permission === 'denied') return 'denied';
+      const p = pushLS(); return Notification.permission === 'granted' && p && me && p.emp === me.emp ? 'on' : 'off';
+    },
+    async pushOn() {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw L.err('通知が許可されませんでした。スマホの設定でこのアプリの通知を許可してください');
+      return wrap(async () => savePush(await pushToken()));
+    },
+    async pushOff() {
+      const p = pushLS(); try { localStorage.removeItem('bento_push'); } catch (_) {}
+      if (p && p.id) await db.doc('push_tokens/' + p.id).delete().catch(() => {});
+    },
+    // 1日1回、通知の宛先が変わっていないか確かめる（変わっていれば書き直す）
+    async pushRefresh() {
+      if (this.pushState() !== 'on') return; const p = pushLS(); if (p.date === L.jst().date) return;
+      const t = await pushToken(); const id = await hex(t);
+      if (id !== p.id) { await db.doc('push_tokens/' + p.id).delete().catch(() => {}); await savePush(t); } else LS.set('bento_push', { ...p, date: L.jst().date });
+    },
     async init() {
       if (!window.FIREBASE_CONFIG || !window.FIREBASE_CONFIG.apiKey) throw L.err('js/config.js に Firebase の設定が入っていません（導入方法を参照）');
       // テストでは名前付きで複数の利用者を同時に動かし、テスト用データベース（エミュレーター）につなぐ
       const app = window.FIREBASE_APP_NAME ? firebase.initializeApp(window.FIREBASE_CONFIG, window.FIREBASE_APP_NAME) : firebase.initializeApp(window.FIREBASE_CONFIG);
-      auth = app.auth(); db = app.firestore();
+      auth = app.auth(); db = app.firestore(); fapp = app;
       // iPhoneのホーム画面アプリでは、Firebaseからの返事が画面をタップするまで届かないことがあるため、確実に届く通信方式にする
       if (!window.FIREBASE_EMULATOR) { try { db.settings({ experimentalForceLongPolling: true, merge: true }); } catch (_) {} }
       if (window.FIREBASE_EMULATOR) { auth.useEmulator(`http://${window.FIREBASE_EMULATOR}:9099`, { disableWarnings: true }); db.useEmulator(window.FIREBASE_EMULATOR, 8080); }
@@ -131,7 +170,7 @@ window.Store = (() => {
         throw L.err(e.code === 'permission-denied' ? '社員番号と氏名が登録内容と一致しません（会社に登録している名前で入れてください）' : friendly(e).message);
       }
     },
-    logout() { return auth.signOut(); },
+    async logout() { try { const p = pushLS(); if (p && me && p.emp === me.emp) await this.pushOff(); } catch (_) {} return auth.signOut(); }, // ログアウトしたら、この端末には通知を送らない
     async changePassword(cur, next) {
       return wrap(async () => {
         const u = auth.currentUser;

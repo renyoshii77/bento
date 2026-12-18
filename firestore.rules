@@ -96,6 +96,13 @@ service cloud.firestore {
     }
 
     // ---------- 注文（1人1日1件。文書ID = 社員番号_日付） ----------
+    match /push_tokens/{id} {                   // 受け取り忘れの通知の宛先（自分の端末の分だけ書ける。読めるのは管理者だけ）
+      allow read: if isAdmin();
+      allow create, update: if active() && request.resource.data.emp == myEmp()
+        && request.resource.data.keys().hasOnly(['emp', 'token', 'updated_at'])
+        && request.resource.data.token is string && request.resource.data.token.size() < 1000;
+      allow delete: if active() && resource.data.emp == myEmp();
+    }
     match /orders/{id} {
       allow read: if isAdmin() || (active() && (resource == null || resource.data.emp == myEmp()));
       allow create: if isAdmin() || (active()

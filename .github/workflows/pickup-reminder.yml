@@ -1,0 +1,20 @@
+name: 受け取り忘れの通知（毎日12:30）
+on:
+  schedule:
+    - cron: '30 3 * * *'   # 日本時間 12:30（GitHubの都合で数分〜十数分遅れることがある）
+  workflow_dispatch:
+    inputs:
+      check:
+        description: 試し（1＝送らずに、相手の数と接続だけ確かめる）
+        required: false
+        default: '1'
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i firebase-admin@12 --no-save --silent
+      - run: node tools/pickup-reminder.js
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.check || '' }}

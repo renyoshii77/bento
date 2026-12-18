@@ -347,6 +347,36 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     const o = (await A.Store.ordersRange(d, d)).find((x) => x.emp === '0083'); return expect(o && o.emp_name === e.name);
   });
 
+  log('== 受け取り忘れの通知');
+  await T('通知', '自分の端末の宛先は登録・削除でき、他人の分は登録・削除・読み取りできない', async () => {
+    const c = await client(); await c.login('0095', '1095'); const c2 = await client(); await c2.login('0096', '1096'); const now = '2026-12-18 10:00:00';
+    const own = !(await denied(c.db.doc('push_tokens/t95').set({ emp: '0095', token: 'tok-95', updated_at: now })));
+    const other = await denied(c.db.doc('push_tokens/t96x').set({ emp: '0096', token: 'tok-x', updated_at: now }));
+    const extra = await denied(c.db.doc('push_tokens/t95b').set({ emp: '0095', token: 'tok-95b', updated_at: now, role: 'admin' }));
+    const read = await denied(c.db.doc('push_tokens/t95').get());
+    const delOther = await denied(c2.db.doc('push_tokens/t95').delete());
+    const adminRead = (await A.db.collection('push_tokens').get()).size >= 1;
+    const delOwn = !(await denied(c.db.doc('push_tokens/t95').delete()));
+    await c.close(); await c2.close();
+    return expect(own && other && extra && read && delOther && adminRead && delOwn, `自分:${own}・他人名義:拒否${other}・余計な項目:拒否${extra}・読み取り:拒否${read}・他人が削除:拒否${delOther}・管理者が読める:${adminRead}・自分で削除:${delOwn}`);
+  });
+  await T('通知', '12:30の通知は、頼んでいて受け取りがまだの人（日勤）の端末にだけ送る', async () => {
+    const R = require('../../tools/pickup-reminder'); const d = futureDays[40]; const now = '2026-12-18 10:00:00';
+    const emps = (await A.Store.employees(true)); const who = (n) => emps.find((x) => x.id === n);
+    const add = (n, shift) => A.L.placeOrders(A.me, { emp: n, who: who(n), site_id: '1', items: [{ date: d, type_id: '1', shift }], adminOverride: true });
+    await add('0090'); await add('0091'); await add('0092', 'night'); await add('0093'); await add('0094');
+    const os = await A.Store.ordersRange(d, d); const o = (n) => os.find((x) => x.emp === n);
+    await A.Store.updateOrder(o('0091').id, { pickup_at: now, pickup_by: '0091' });
+    await A.L.cancelOrder(A.me, o('0093'), 'テスト');
+    const toks = { '0090': ['tok-90a', 'tok-gone'], '0091': ['tok-91'], '0092': ['tok-92'], '0093': ['tok-93'], '0097': ['tok-97'] };
+    for (const [emp, list] of Object.entries(toks)) for (const t of list) { const c = await client(); await c.login(emp, '1' + emp.slice(1)); await c.db.doc('push_tokens/' + t).set({ emp, token: t, updated_at: now }); await c.close(); }
+    let sentTo = [];
+    const r = await R.run(A.db, async (tokens) => { sentTo = tokens; return tokens.map((t) => (t === 'tok-gone' ? { ok: false, gone: true } : { ok: true })); }, d);
+    const left = (await A.db.collection('push_tokens').get()).docs.map((x) => x.id);
+    const ok = r.people === 2 && sentTo.sort().join(',') === 'tok-90a,tok-gone' && r.sent === 1 && r.removed === 1 && !left.includes('tok-gone') && left.includes('tok-90a');
+    return expect(ok, `対象${r.people}人（受け取り済み・夜勤・キャンセル・頼んでない人は除外）・送った宛先[${sentTo.join(',')}]・送信${r.sent}・使われていない宛先の削除${r.removed}`);
+  });
+
   log('== 同時アクセス（テスト用データベース上での測定）');
   const LOAD = [10, 30, 50, 100, 200, 300, 500, 1000]; metrics.load = [];
   const users = Array.from({ length: 299 }, (_, i) => i + 2).filter((i) => i !== 10 && i !== 11 && i !== 5);

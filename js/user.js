@@ -90,6 +90,8 @@
       const S0 = App.M.settings; const passed = L.shiftPassed(now.date, now, S0, myShift);
       const sTag = (o) => (L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '');
       const banners = [];
+      let later = ''; try { later = localStorage.getItem('bento_push_later') || ''; } catch (_) {}
+      if (Store.pushState && Store.pushState() === 'off' && later <= now.date) banners.push(`<div class="card" id="pushCard" style="margin:0"><b>🔔 受け取り忘れを通知で知らせます</b><p class="small muted" style="margin:4px 0 10px">お弁当を頼んだ日に、12:30ごろまでに「受け取りました」を押していなければ通知が届きます。</p><div class="row"><button class="btn pri" id="pushOn">通知をオンにする</button><button class="btn" id="pushLater">今はしない</button></div></div>`);
       if (t && !t.pickup_at && now.time >= '12:00') banners.push('<div class="alert">お弁当を受け取ったら「受け取りました」を押してください。</div>');
       const nextO = next ? act.find((o) => o.date === next) : null;
       const contact = esc(App.M.settings.contact || '事務所');
@@ -110,10 +112,13 @@
             : `<a class="btn pri big" href="#/order?quick=${next}">${md(next)} の分を注文する</a>`}</div>` : ''}
         <div class="card"><div class="row between"><h2 style="margin:0">今後の注文</h2><a href="#/order" class="small">カレンダーで注文 ›</a></div>
           <div class="list">${upcoming.filter((o) => o.date !== next).length ? upcoming.filter((o) => o.date !== next).map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow one">${esc(App.type(o.type_id).name)}${L.shiftOf(o) === 'night' ? '<span class="muted small">・夜勤</span>' : ''}${o.site_id !== App.me.site_id ? `<span class="muted small">・${esc(App.site(o.site_id))}</span>` : ''}</span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">ほかの予定はありません</p>'}</div></div>`;
+      const po = $('#pushOn', el); if (po) po.onclick = () => App.run(() => Store.pushOn(), '通知をオンにしました').then(() => App.render()).catch(() => {});
+      const pl = $('#pushLater', el); if (pl) pl.onclick = () => { try { localStorage.setItem('bento_push_later', L.addDays(now.date, 7)); } catch (_) {} const c = $('#pushCard', el); if (c) c.remove(); };
       const pk = $('#pk', el); if (pk) pk.onclick = () => App.run(() => L.pickup(App.me, t), '受け取りを記録しました');
       const upk = $('#unpk', el); if (upk) upk.onclick = async () => { if (await App.confirm('受け取りの取り消し', '受け取りチェックを取り消します。', '取り消す', true)) App.run(() => L.unpickup(App.me, t), '受け取りを取り消しました').catch(() => {}); };
       if (isAdmin) { if (!aUnsub) setADate(aDate); else drawPhone(); }
     }, L.monthsBetween(now.date, L.addDays(now.date, 21)))); // ホームは今日〜3週間先だけ読む
+    setTimeout(() => { if (Store.pushRefresh) Store.pushRefresh().catch(() => {}); }, 4000);
   };
 
   // ================= お弁当注文（カレンダー） =================
@@ -323,6 +328,8 @@
           : `<div style="font-size:1.4rem;font-weight:700;color:${App.typeColor(t.type_id).d}">${esc(App.type(t.type_id).name)}</div><p class="muted">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</p>
              <button class="btn pri big" id="pk" style="min-height:84px;font-size:1.3rem">✅ 受け取りました</button><p class="small muted" style="margin-top:10px">お弁当を受け取ったら押してください。</p>`}</div>`;
       const upk = $('#unpk', el); if (upk) upk.onclick = async () => { if (await App.confirm('受け取りの取り消し', '受け取りチェックを取り消します。', '取り消す', true)) App.run(() => L.unpickup(App.me, t), '受け取りを取り消しました').catch(() => {}); };
+      const po = $('#pushOn', el); if (po) po.onclick = () => App.run(() => Store.pushOn(), '通知をオンにしました').then(() => App.render()).catch(() => {});
+      const pl = $('#pushLater', el); if (pl) pl.onclick = () => { try { localStorage.setItem('bento_push_later', L.addDays(now.date, 7)); } catch (_) {} const c = $('#pushCard', el); if (c) c.remove(); };
       const pk = $('#pk', el); if (pk) pk.onclick = () => { pk.disabled = true; App.run(() => L.pickup(App.me, t), '受け取りを記録しました').catch(() => { pk.disabled = false; }); };
     }, [now.date.slice(0, 7)]));
   };
@@ -353,7 +360,10 @@
         </div>
         <div class="card"><h2>月別の利用実績<span class="small muted">（${Number(cdUser()) ? `${cdUser()}日締め` : '月末締め'}）</span></h2>${monthly.length ? `<div class="bars">${monthly.map((m) => `<div title="${m.ym} ${yen(m.amount)}"><span>${(m.amount / 1000).toFixed(1)}k</span><i style="height:${(m.amount / max) * 85}%"></i><span>${Number(m.ym.slice(5))}月</span></div>`).join('')}</div>` : '<p class="muted">実績はまだありません</p>'}</div>
         <div class="card"><div class="row between"><h2 style="margin:0">キャンセル履歴</h2>${cancels.length ? `<button class="btn sm" id="hideAllC">🗑 全部消す</button>` : ''}</div><div class="list">${cancels.length ? cancels.map((c) => `<div class="it"><b class="nowrap">${md(c.date)}</b><span class="grow">${esc(App.type(c.type_id).name)}<br><span class="small muted">${esc(c.cancelled_at || '')}${c.cancel_reason ? '・' + esc(c.cancel_reason) : ''}</span></span><button class="btn sm" data-hide="${esc(c.id)}" style="white-space:nowrap">🗑 消す</button></div>`).join('') : '<p class="muted">キャンセル履歴はありません</p>'}</div></div>
+        <div class="card" id="pushBox"><h2>🔔 受け取り忘れの通知</h2>${App.pushInfo()}</div>
         <div class="card"><div class="row"><a class="btn" href="#/history">注文履歴</a><a class="btn" href="#/profile">部署・届け先の変更</a><a class="btn" href="#/password">パスワード変更</a><button class="btn danger" onclick="App.logout()">ログアウト</button></div></div>`;
+      const pon = $('#pushOn2', el); if (pon) pon.onclick = () => App.run(() => Store.pushOn(), '通知をオンにしました').then(render).catch(() => {});
+      const pof = $('#pushOff2', el); if (pof) pof.onclick = () => App.run(() => Store.pushOff(), '通知をオフにしました').then(render).catch(() => {});
       $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
       $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
       const hide = (list) => App.run(async () => { for (const o of list) await Store.updateOrder(o.id, { hidden: true, updated_at: L.jst().datetime }); }, '履歴から消しました')

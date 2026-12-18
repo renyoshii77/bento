@@ -106,8 +106,17 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/18 9:50',
+  VERSION: '12/18 11:00',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
+  pushInfo() {
+    const st = Store.pushState ? Store.pushState() : 'unsupported';
+    const note = '<p class="small muted" style="margin:0 0 10px">頼んだ日に、12:30ごろまでに「受け取りました」を押していなければ届きます（日勤の注文だけ）。</p>';
+    if (st === 'on') return note + '<p style="margin:0 0 10px">✔ この端末はオンになっています</p><button class="btn" id="pushOff2">オフにする</button>';
+    if (st === 'off') return note + '<button class="btn pri" id="pushOn2">通知をオンにする</button>';
+    if (st === 'denied') return note + '<div class="alert">通知がブロックされています。スマホの設定で、このアプリ（またはブラウザ）の通知を許可してください。</div>';
+    if (st === 'ios-browser') return note + '<div class="alert info">iPhoneは、ホーム画面に追加したアプリから開くとオンにできます。</div>';
+    return note + '<p class="muted" style="margin:0">この端末・ブラウザでは通知を使えません。</p>';
+  },
   diag() { const d = document.getElementById('diag'); if (d) d.innerHTML = `版 ${App.VERSION}<br>${(window.__T ? __T.m : []).map(([k, ms]) => `${k} ${(ms / 1000).toFixed(1)}秒`).join('<br>')}`; },
   async start() {
     document.addEventListener('click', (e) => {

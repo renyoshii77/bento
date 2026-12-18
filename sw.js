@@ -1,4 +1,10 @@
 /* 表示を速くするための仕組み：アプリ本体とFirebaseの部品をスマホに保存しておく */
+/* 受け取り忘れの通知を受け取る仕組み（届いた通知はFirebaseの部品が表示し、押すとアプリの「受け取り」を開く） */
+try {
+  self.window = self;
+  importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js', 'https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js', 'js/config.js');
+  firebase.initializeApp(self.FIREBASE_CONFIG); firebase.messaging();
+} catch (_) {}
 const CACHE = 'bento-v1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

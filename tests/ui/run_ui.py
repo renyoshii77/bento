@@ -169,6 +169,23 @@ with sync_playwright() as p:
         rec('キャンセル後の頼み直し：注文日時が新しくなり、前からある注文も一覧に頼み直した時刻が出る', r['okNew'] and r['at'] in txt and '01-01 00:00' not in txt, r)
         rec('ここまでエラーなし（頼み直し）', not errs, '; '.join(errs[:2])); pg.close()
     section('頼み直し', s_reorder)
+    # 8. 受け取り忘れの通知：ホームとマイページでオン・オフできる（テストモードでは本物の通知は送らない）
+    def s_push():
+        pg, errs = start(b, 'tU')
+        go(pg, '/home', 1000)
+        card = pg.locator('#pushCard').count() == 1
+        pg.click('#pushOn'); pg.wait_for_timeout(900)
+        on = pg.evaluate("()=>Store.pushState()") == 'on' and pg.locator('#pushCard').count() == 0
+        go(pg, '/mypage', 1000)
+        txt = pg.locator('#pushBox').inner_text()
+        pg.click('#pushOff2'); pg.wait_for_timeout(800)
+        off = pg.evaluate("()=>Store.pushState()") == 'off' and pg.locator('#pushOn2').count() == 1
+        go(pg, '/home', 1000); pg.click('#pushLater'); pg.wait_for_timeout(300)
+        later = pg.locator('#pushCard').count() == 0
+        go(pg, '/mypage', 500); go(pg, '/home', 1000); later = later and pg.locator('#pushCard').count() == 0
+        rec('通知：ホームの案内からオンにでき、マイページでオフにできる・「今はしない」で案内が消える', card and on and 'オンになっています' in txt and off and later, dict(card=card, on=on, off=off, later=later))
+        rec('ここまでエラーなし（通知）', not errs, '; '.join(errs[:2])); pg.close()
+    section('通知', s_push)
     b.close()
 
 bad = [r for r in R if not r[1]]
