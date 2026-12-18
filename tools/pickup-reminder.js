@@ -56,7 +56,13 @@ if (require.main === module) {
       if (conn !== 'OK') process.exit(1);
       return;
     }
+    // 同じ日に2回送らない（GitHubの自動実行が遅れて、手動で送った後に動いた時など）。遅れすぎた時（14時以降）も送らない
+    const flag = db.doc('config/pickup_reminder'); const today = todayJST(); const hour = new Date(Date.now() + 9 * 3600e3).getUTCHours();
+    if (process.env.CHECK === '2') { await flag.set({ last_date: today }, { merge: true }); return console.log('今日は送った扱いにしました'); }
+    if (((await flag.get()).data() || {}).last_date === today) return console.log('今日はもう送ってあるので送りません');
+    if (process.env.GITHUB_EVENT_NAME === 'schedule' && hour >= 14) return console.log('自動実行が遅れすぎたので送りません');
     const r = await run(db, send);
+    await flag.set({ last_date: today }, { merge: true });
     console.log(`受け取り忘れの通知：対象 ${r.people}人・端末 ${r.devices}台・送信 ${r.sent}・失敗 ${r.failed}（使われていない宛先を ${r.removed}件 削除）`);
   })().catch((e) => { console.error('失敗:', e.code || e.message); process.exit(1); });
 }
