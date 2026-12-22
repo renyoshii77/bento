@@ -1,5 +1,5 @@
 // 受け取り忘れの通知：今日お弁当を頼んでいて（日勤）、まだ「受け取りました」を押していない人の端末にだけ送る。
-// GitHub Actions から毎日12:30に動く。ログには件数だけ出し、名前や社員番号は出さない。
+// 毎日12:25に cron-job.org が GitHub Actions を起動して動く（GitHub自身の定時実行は遅れるので予備）。ログには件数だけ出し、名前や社員番号は出さない。
 const APP_URL = 'https://bento-order-6c2a4.web.app';
 const todayJST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 

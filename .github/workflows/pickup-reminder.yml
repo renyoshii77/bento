@@ -1,7 +1,7 @@
-name: 受け取り忘れの通知（毎日12:30）
+name: 受け取り忘れの通知（毎日12:25・cron-job.orgから起動）
 on:
   schedule:
-    - cron: '30 3 * * *'   # 日本時間 12:30（GitHubの都合で数分〜十数分遅れることがある）
+    - cron: '30 3 * * *'   # 予備。GitHubの都合で数時間遅れることがあり、14時を過ぎたら送らない。本番は cron-job.org が毎日12:25に起動する
   workflow_dispatch:
     inputs:
       check:
