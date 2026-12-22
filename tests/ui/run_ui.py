@@ -202,6 +202,19 @@ with sync_playwright() as p:
         rec('従業員一覧：通知オンの人に🔔が付き、絞り込みでその人だけ出る', ('🔔' in txt) and (emp in txt) and pg.locator('#fs option[value=push]').inner_text().startswith('通知オンの人'), emp)
         rec('ここまでエラーなし（通知オンの印）', not errs, '; '.join(errs[:2])); pg.close()
     if not DEVICE: section('通知オンの印', s_pushmark)
+    # 10. 管理者のホーム：前の日を選んでも、受け取りの印（✔ 時刻）が出る
+    def s_pastpick():
+        pg, errs = start(b, 'tA')
+        y = pg.evaluate("""async()=>{ const y=L.addDays(L.jst().date,-1); const me=Store.me();
+          await L.placeOrders(me,{emp:me.emp,site_id:'1',items:[{date:y,type_id:'1'}],adminOverride:true,who:{name:me.name,dept_id:me.dept_id||'1'}});
+          const o=(await Store.ordersRange(y,y)).find(x=>x.emp===me.emp); await Store.updateOrder(o.id,{pickup_at:y+' 12:10:00',pickup_by:me.emp}); return y; }""")
+        go(pg, '/home', 1200)
+        pg.click('[data-mv="-1"]'); pg.wait_for_timeout(1200)
+        pg.click('#phoneBox details.site summary'); pg.wait_for_timeout(400)
+        txt = pg.locator('#phoneBox').inner_text()
+        rec('管理者のホーム：前の日でも受け取りの印（✔ 12:10）が出る', '✔ 12:10' in txt and '受け取り 1/' in txt, y)
+        rec('ここまでエラーなし（前の日の受け取り）', not errs, '; '.join(errs[:2])); pg.close()
+    section('前の日の受け取り', s_pastpick)
     b.close()
 
 bad = [r for r in R if not r[1]]

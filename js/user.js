@@ -47,7 +47,7 @@
       if (!phoneOrders) { b.innerHTML = head + '<p class="muted">読み込み中…</p>'; }
       else {
         const act = phoneOrders.filter((o) => o.status === 'active');
-        const isToday = aDate === now.date; const picked = act.filter((o) => o.pickup_at).length;
+        const isToday = aDate <= now.date; /* 今日と過去の日は受け取りの印を出す（先の日は出さない） */ const picked = act.filter((o) => o.pickup_at).length;
         const sorted = (list) => list.slice().sort((x, y) => (x.pickup_at ? 1 : 0) - (y.pickup_at ? 1 : 0) || String(x.type_id).localeCompare(String(y.type_id)) || String(x.emp).localeCompare(String(y.emp)));
         const row = (o) => { const c = App.typeColor(o.type_id); return `<div class="it"><span class="tdot" style="background:${c.c}"></span><b class="grow one">${esc(App.personOf(em, o).name)}${L.shiftOf(o) === 'night' ? ' <span class="chip night">夜勤</span>' : ''}</b><span class="small" style="color:${c.d}">${esc(App.type(o.type_id).name)}</span>
           ${isToday ? (o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未受け取り</span>') : ''}</div>`; };
