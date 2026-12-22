@@ -56,6 +56,13 @@ if (require.main === module) {
       if (conn !== 'OK') process.exit(1);
       return;
     }
+    // テスト：指定した1人の端末にだけ、試しの通知を送る（注文や1日1回の記録には関係しない）
+    if (process.env.TEST_EMP) {
+      const toks = (await db.collection('push_tokens').where('emp', '==', process.env.TEST_EMP).get()).docs;
+      if (!toks.length) return console.log('テスト：その人の端末は登録されていません（通知がオフ）');
+      const b = await m.sendEach(toks.map((d) => { const x = message(d.data().token); x.webpush.notification.title = 'お弁当の受け取り（テスト）'; x.webpush.notification.tag = 'bento-test'; return x; }));
+      return console.log(`テスト：端末 ${toks.length}台・送信 ${b.successCount}・失敗 ${b.failureCount}${b.failureCount ? '（' + b.responses.filter((r) => !r.success).map((r) => r.error && r.error.code).join(',') + '）' : ''}`);
+    }
     // 同じ日に2回送らない（GitHubの自動実行が遅れて、手動で送った後に動いた時など）。遅れすぎた時（14時以降）も送らない
     const flag = db.doc('config/pickup_reminder'); const today = todayJST(); const hour = new Date(Date.now() + 9 * 3600e3).getUTCHours();
     if (process.env.CHECK === '2') { await flag.set({ last_date: today }, { merge: true }); return console.log('今日は送った扱いにしました'); }

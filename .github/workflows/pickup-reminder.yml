@@ -8,6 +8,10 @@ on:
         description: 1＝送らずに相手の数と接続だけ確かめる／0＝本当に送る／2＝今日は送った扱いにする
         required: false
         default: '1'
+      test_emp:
+        description: テスト用（社員番号を入れると、その人の端末にだけ試しの通知を送る）
+        required: false
+        default: ''
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -19,3 +23,4 @@ jobs:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.check || '' }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
+          TEST_EMP: ${{ github.event_name == 'workflow_dispatch' && inputs.test_emp || '' }}
