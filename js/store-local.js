@@ -56,6 +56,7 @@ window.Store = (() => {
     // テストモードの通知：本物の通知は送らず、オン・オフの記録だけ
     pushState() { const p = (D.push || {})[me && me.emp]; return p ? 'on' : 'off'; },
     async pushOn() { D.push = D.push || {}; D.push[me.emp] = { emp: me.emp, token: 'demo', updated_at: L.jst().datetime }; save(); },
+    async pushEmps() { return new Set(Object.keys(D.push || {})); },
     async pushOff() { if (D.push && me) delete D.push[me.emp]; save(); },
     async pushRefresh() {},
     async logout(byUser) { try { if (byUser && D.push && me) { delete D.push[me.emp]; save(); } } catch (_) {} try { localStorage.removeItem(KEY + '_me'); } catch (_) {} me = null; userCbs.forEach((cb) => cb(null)); },

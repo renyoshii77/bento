@@ -80,6 +80,7 @@ window.Store = (() => {
       if (perm !== 'granted') throw L.err('通知が許可されませんでした。スマホの設定でこのアプリの通知を許可してください');
       return wrap(async () => savePush(await pushToken()));
     },
+    async pushEmps() { const s = await db.collection('push_tokens').get(); return new Set(s.docs.map((d) => d.data().emp)); }, // 管理者用：通知をオンにしている人
     async pushOff() {
       const p = pushLS(); try { localStorage.removeItem('bento_push'); } catch (_) {}
       if (p && p.id) await db.doc('push_tokens/' + p.id).delete().catch(() => {});

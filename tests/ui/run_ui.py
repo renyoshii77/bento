@@ -191,6 +191,17 @@ with sync_playwright() as p:
         rec('通知：自分で「ログアウト」を押した時はオフになる', pg.evaluate("()=>Store.pushState()") == 'off')
         rec('ここまでエラーなし（通知）', not errs, '; '.join(errs[:2])); pg.close()
     section('通知', s_push)
+    # 9. 管理者の従業員一覧：通知をオンにしている人に🔔が付き、「通知オンの人」で絞れる
+    def s_pushmark():
+        pg, errs = start(b, 'tU')
+        emp = pg.evaluate("async()=>{ await Store.pushOn(); return Store.me().emp }")
+        pg.evaluate("()=>Store.logout()"); pg.wait_for_timeout(700); pg.click('#tA'); pg.wait_for_timeout(900)  # 自動ログアウトと同じ（通知はオンのまま）
+        go(pg, '/admin/employees', 1200)
+        pg.select_option('#fs', 'push'); pg.wait_for_timeout(800)
+        txt = pg.locator('#main').inner_text()
+        rec('従業員一覧：通知オンの人に🔔が付き、絞り込みでその人だけ出る', ('🔔' in txt) and (emp in txt) and pg.locator('#fs option[value=push]').inner_text().startswith('通知オンの人'), emp)
+        rec('ここまでエラーなし（通知オンの印）', not errs, '; '.join(errs[:2])); pg.close()
+    if not DEVICE: section('通知オンの印', s_pushmark)
     b.close()
 
 bad = [r for r in R if not r[1]]
