@@ -32,9 +32,11 @@ window.Store = (() => {
   const randId = () => { const a = new Uint32Array(2); crypto.getRandomValues(a); return [...a].map((x) => x.toString(36)).join(''); };
   const nameKey = (s) => L.nameKey(s);
   const docs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const NET = '通信できません。電波の良い場所で、もう一度お試しください';
   const friendly = (e) => {
     if (e && e.user) return e;
     const m = { 'permission-denied': '権限がないか、締切・休日などの条件により保存できませんでした', unavailable: '通信できません。電波の良い場所で再度お試しください', 'auth/email-already-in-use': 'この社員番号は既に登録されています', 'auth/weak-password': 'パスワードは4文字以上にしてください' };
+    if (e && (e.code === 'auth/network-request-failed' || /offline|network/i.test(e.message || ''))) return L.err(NET);
     return L.err(m[e.code] || e.message);
   };
   const wrap = async (fn) => { try { return await fn(); } catch (e) { throw friendly(e); } };
@@ -134,13 +136,13 @@ window.Store = (() => {
     async reloadMe() { const e = await db.doc('employees/' + me.emp).get(); me = { ...e.data(), emp: e.id }; return me; },
     async login(empNo, pw) {
       let l = null;
-      for (const k of L.empNoAlts(empNo)) { l = await db.doc('login/' + k).get(); if (l.exists) { empNo = k; break; } }
+      try { for (const k of L.empNoAlts(empNo)) { l = await db.doc('login/' + k).get(); if (l.exists) { empNo = k; break; } } } catch (e) { throw friendly(e); } // 電波がない時は「通信できません」と出す
       if (!l.exists) throw L.err('社員番号またはパスワードが正しくありません');
       if (l.data().pending || !l.data().email) throw L.err('まだパスワードが登録されていません。下の「はじめての方はこちら」から登録してください');
       const tries = [toAuth(pw)]; if (String(pw).length >= 8) tries.push(pw); // 以前の形式のパスワードにも対応
       let last;
       for (const p of tries) {
-        try { await (await persistP, auth).signInWithEmailAndPassword(l.data().email, p); return; } catch (e) { last = e; if (e.code === 'auth/too-many-requests') break; }
+        try { await (await persistP, auth).signInWithEmailAndPassword(l.data().email, p); return; } catch (e) { last = e; if (e.code === 'auth/network-request-failed') throw L.err(NET); if (e.code === 'auth/too-many-requests') break; }
       }
       throw L.err(last && last.code === 'auth/too-many-requests' ? 'ログインの失敗が続いたため、しばらく時間をおいてから再度お試しください' : '社員番号またはパスワードが正しくありません');
     },

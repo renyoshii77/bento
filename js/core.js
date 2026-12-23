@@ -106,7 +106,7 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/22 15:00',
+  VERSION: '12/24 10:00',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   pushInfo() {
     const st = Store.pushState ? Store.pushState() : 'unsupported';
@@ -124,6 +124,7 @@ const App = {
       e.preventDefault(); App.go(a.getAttribute('href').slice(1));
     });
     window.addEventListener('popstate', () => { App._h = location.hash.slice(1) || '/home'; App.render(); });
+    App.netWatch();
     if (location.hash.startsWith('#/')) App._h = location.hash.slice(1);
     try { await Store.init(); window.__mark && __mark('準備'); }
     catch (e) { document.getElementById('app').innerHTML = `<div class="login"><div class="alert err">${App.esc(e.message)}</div></div>`; return; }
@@ -187,9 +188,32 @@ const App = {
     if (!page) { main.innerHTML = '<div class="card">ページが見つかりません。<a href="#/home">ホームへ</a></div>'; return; }
     main.innerHTML = '<p class="muted">読み込み中…</p>';
     window.scrollTo(0, 0);
+    const rt = App._rt = (App._rt || 0) + 1; setTimeout(() => { if (App._rt === rt) App.slowCheck(); }, 8000);
     try { await page(main, query); } catch (e) { console.error(e); main.innerHTML = `<div class="alert err">${App.esc(e.message)}</div>`; }
   },
   watch(unsub) { App.cleanups.push(unsub); },
+  // 電波が弱くて「読み込み中…」が長く続く時に、知らせと「もう一度読み込む」ボタンを出す
+  slowCheck() {
+    const main = App.$('#main'); if (!main || !App.me || main.querySelector('#slowNote')) return;
+    if (!/読み込み中/.test(main.innerText || '')) return;
+    const d = document.createElement('div'); d.id = 'slowNote'; d.className = 'alert';
+    d.innerHTML = '📶 電波が弱いようです。電波の良い場所で、もう一度読み込んでください。 <button class="btn sm" id="slowRetry" style="margin-left:6px">もう一度読み込む</button>';
+    main.prepend(d); App.$('#slowRetry').onclick = () => App.render();
+  },
+  // 電波が切れたら画面の上に知らせを出し、つながったら消す（読み込みが止まっていた画面は読み直す）
+  netWatch() {
+    const show = (off) => {
+      let b = document.getElementById('netBanner');
+      if (off) {
+        if (!b) { b = document.createElement('div'); b.id = 'netBanner'; b.setAttribute('role', 'status'); b.textContent = '📶 電波がありません。つながったら自動で読み込みます'; document.body.appendChild(b); }
+      } else if (b) {
+        b.remove(); const main = App.$('#main');
+        if (App.me && main && /読み込み中/.test(main.innerText || '')) App.render();
+      }
+    };
+    window.addEventListener('offline', () => show(true)); window.addEventListener('online', () => show(false));
+    if (navigator.onLine === false) show(true);
+  },
 
   renderLogin(msg) {
     document.getElementById('app').innerHTML = `

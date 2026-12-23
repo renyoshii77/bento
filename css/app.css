@@ -317,3 +317,6 @@ details.site{border:0;background:#f6f9f7;box-shadow:inset 0 0 0 1px #e6ece9;bord
 .typesel.big button{font-size:clamp(.8rem,4.1vw,1rem)}
 .typesel:not(.big) button{font-size:clamp(.72rem,3.6vw,.85rem)}
 @media (max-width:360px){h1{font-size:1.3rem}}
+
+/* 電波がない時の知らせ */
+#netBanner{position:fixed;left:0;right:0;top:0;z-index:2000;background:#7a4b00;color:#fff;text-align:center;font-weight:700;font-size:.92rem;padding:8px 12px calc(8px);padding-top:calc(8px + env(safe-area-inset-top))}

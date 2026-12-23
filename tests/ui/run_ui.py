@@ -215,6 +215,22 @@ with sync_playwright() as p:
         rec('管理者のホーム：前の日でも受け取りの印（✔ 12:10）が出る', '✔ 12:10' in txt and '受け取り 1/' in txt, y)
         rec('ここまでエラーなし（前の日の受け取り）', not errs, '; '.join(errs[:2])); pg.close()
     section('前の日の受け取り', s_pastpick)
+    # 11. 電波がない時：上に知らせが出て、つながったら消える。読み込みが長いと「もう一度読み込む」が出る
+    def s_net():
+        pg, errs = start(b, 'tU')
+        go(pg, '/home', 800)
+        pg.context.set_offline(True); pg.wait_for_timeout(500)
+        shown = pg.locator('#netBanner').count() == 1 and '電波がありません' in pg.locator('#netBanner').inner_text()
+        pg.context.set_offline(False); pg.wait_for_timeout(500)
+        gone = pg.locator('#netBanner').count() == 0
+        rec('電波が切れると上に「電波がありません」が出て、つながると消える', shown and gone, dict(shown=shown, gone=gone))
+        pg.evaluate("()=>{ App.$('#main').innerHTML='<p class=\"muted\">読み込み中…</p>'; App.slowCheck(); }")
+        note = pg.locator('#slowNote').count() == 1 and '電波が弱い' in pg.locator('#slowNote').inner_text()
+        pg.click('#slowRetry'); pg.wait_for_timeout(900)
+        back = pg.locator('#slowNote').count() == 0 and '読み込み中' not in pg.locator('#main').inner_text()
+        rec('読み込みが長い時は「電波が弱いようです」と「もう一度読み込む」が出て、押すと読み直す', note and back, dict(note=note, back=back))
+        rec('ここまでエラーなし（電波）', not errs, '; '.join(errs[:2])); pg.close()
+    section('電波', s_net)
     b.close()
 
 bad = [r for r in R if not r[1]]

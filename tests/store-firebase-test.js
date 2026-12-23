@@ -8,7 +8,7 @@ function makeAuth(isMain) {
   const a = {
     currentUser: null,
     async createUserWithEmailAndPassword(email, pw) { if ([...users.values()].some((u) => u.email === email)) { const e = new Error('dup'); e.code = 'auth/email-already-in-use'; throw e; } const uid = 'u' + users.size; users.set(uid, { uid, email, pw }); a.currentUser = mkUser(uid); if (isMain) authCbs.forEach((cb) => cb(a.currentUser)); return { user: a.currentUser }; },
-    async signInWithEmailAndPassword(email, pw) { const u = [...users.values()].find((x) => x.email === email && x.pw === pw); if (!u) { const e = new Error('bad'); e.code = 'auth/wrong-password'; throw e; } a.currentUser = mkUser(u.uid); if (isMain) for (const cb of authCbs) await cb(a.currentUser); },
+    async signInWithEmailAndPassword(email, pw) { if (global.__NETDOWN) { const e = new Error('network'); e.code = 'auth/network-request-failed'; throw e; } const u = [...users.values()].find((x) => x.email === email && x.pw === pw); if (!u) { const e = new Error('bad'); e.code = 'auth/wrong-password'; throw e; } a.currentUser = mkUser(u.uid); if (isMain) for (const cb of authCbs) await cb(a.currentUser); },
     async signOut() { a.currentUser = null; if (isMain) authCbs.forEach((cb) => cb(null)); },
     onAuthStateChanged(cb) { authCbs.push(cb); cb(a.currentUser); return () => {}; },
   };
@@ -49,6 +49,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   await S.register('E0001', '山田　花子', '1234'); await new Promise((r) => setTimeout(r, 10));
   ok(me && me.emp === 'E0001' && !me.must_change && me.pending === false, '本人がパスワード登録（4桁）してそのまま入れる');
   err0 = null; try { await S.register('E0001', '山田 花子', '9999'); } catch (e) { err0 = e; } ok(err0 && /既に/.test(err0.message), '登録済みの人は二重登録できない');
+  await S.logout(); global.__NETDOWN = true; err0 = null; try { await S.login('E0001', '1234'); } catch (e) { err0 = e; } global.__NETDOWN = false; ok(err0 && /通信できません/.test(err0.message) && !/正しくありません/.test(err0.message), '電波がない時は「パスワードが違う」ではなく「通信できません」と出る');
   await S.logout(); await S.login('E0001', '1234'); await new Promise((r) => setTimeout(r, 10)); ok(me && me.emp === 'E0001', '4桁パスワードでログイン');
   await S.changePassword('1234', '2468'); ok(!(await S.reloadMe()).must_change, 'パスワード変更');
   const r = await L.placeOrders(me, { emp: me.emp, site_id: '1', items: days.map((x, i) => ({ date: x, type_id: String((i % 3) + 1) })) });
