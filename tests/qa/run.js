@@ -378,6 +378,28 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     return expect(ok, `管理者が見る通知オンの人${marked.size}人・対象${r.people}人（受け取り済み・夜勤・キャンセル・頼んでない人は除外）・送った宛先[${sentTo.join(',')}]・送信${r.sent}・使われていない宛先の削除${r.removed}`);
   });
 
+  log('== 同時にアプリを開く（ログインからホームが出るまで・テスト用データベース上）');
+  metrics.openLoad = [];
+  for (const n of [20, 50, 141]) {
+    localStorage.clear(); const r0 = reads.n; const lat = []; let err = 0; const errs = []; const cs = [];
+    const s0 = Date.now();
+    await Promise.all(Array.from({ length: n }, async (_, j) => {
+      const i = 2 + (j % 290); if (i === 5 || i === 10 || i === 11) return;
+      const c = await client(); cs.push(c); const s = Date.now();
+      try {
+        await c.login(pad(i), String(1000 + i)); const now = c.L.jst();
+        await c.Store.calendar(now.date, c.L.addDays(now.date, 20));
+        await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('注文の表示が10秒以内に来ない')), 10000); const un = c.Store.watchOrdersOfEmp(c.me.emp, () => { clearTimeout(t); un(); res(); }, c.L.monthsBetween(now.date, c.L.addDays(now.date, 21))); });
+        lat.push(Date.now() - s);
+      } catch (e) { err++; errs.push(e.message); }
+    }));
+    const wall = Date.now() - s0; const st = stats(lat); const per = Math.round((reads.n - r0) / Math.max(1, lat.length));
+    await Promise.all(cs.map((c) => c.close().catch(() => {})));
+    metrics.openLoad.push({ n: lat.length + err, p50: st.p50, p95: st.p95, max: st.max, wall, readsPer: per, err });
+    log(`  ${lat.length + err}人が同時に開く：ホームが出るまで 中央値${st.p50}ms・95%の人が${st.p95}ms以内・いちばん遅い人${st.max}ms・全員そろうまで${wall}ms・1人あたりの読み込み約${per}件・エラー${err}`);
+    await T('同時に開く', `${lat.length + err}人が同時に開いても、全員エラーなくホームが出る`, async () => expect(err === 0 && lat.length > 0, `エラー${err}${errs.length ? '（' + errs[0] + '）' : ''}・中央値${st.p50}ms・最大${st.max}ms`));
+  }
+
   log('== 同時アクセス（テスト用データベース上での測定）');
   const LOAD = [10, 30, 50, 100, 200, 300, 500, 1000]; metrics.load = [];
   const users = Array.from({ length: 299 }, (_, i) => i + 2).filter((i) => i !== 10 && i !== 11 && i !== 5);
