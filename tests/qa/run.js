@@ -374,7 +374,8 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     const r = await R.run(A.db, async (tokens) => { sentTo = tokens; return tokens.map((t) => (t === 'tok-gone' ? { ok: false, gone: true } : { ok: true })); }, d);
     const left = (await A.db.collection('push_tokens').get()).docs.map((x) => x.id);
     const marked = await A.Store.pushEmps();
-    const ok = marked.has('0090') && marked.has('0097') && !marked.has('0094') && r.people === 2 && sentTo.sort().join(',') === 'tok-90a,tok-gone' && r.sent === 1 && r.removed === 1 && !left.includes('tok-gone') && left.includes('tok-90a');
+    const pm = R.message('x', '2').webpush.notification.body; const noon = R.message('x').webpush.notification.body;
+    const ok = /まだ/.test(pm) && pm !== noon && marked.has('0090') && marked.has('0097') && !marked.has('0094') && r.people === 2 && sentTo.sort().join(',') === 'tok-90a,tok-gone' && r.sent === 1 && r.removed === 1 && !left.includes('tok-gone') && left.includes('tok-90a');
     return expect(ok, `管理者が見る通知オンの人${marked.size}人・対象${r.people}人（受け取り済み・夜勤・キャンセル・頼んでない人は除外）・送った宛先[${sentTo.join(',')}]・送信${r.sent}・使われていない宛先の削除${r.removed}`);
   });
 

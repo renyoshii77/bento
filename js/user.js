@@ -91,7 +91,7 @@
       const sTag = (o) => (L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '');
       const banners = [];
       let later = ''; try { later = localStorage.getItem('bento_push_later') || ''; } catch (_) {}
-      if (Store.pushState && Store.pushState() === 'off' && later <= now.date) banners.push(`<div class="card" id="pushCard" style="margin:0"><b>🔔 受け取り忘れを通知で知らせます</b><p class="small muted" style="margin:4px 0 10px">お弁当を頼んだ日に、12:25ごろまでに「受け取りました」を押していなければ通知が届きます。</p><div class="row"><button class="btn pri" id="pushOn">通知をオンにする</button><button class="btn" id="pushLater">今はしない</button></div></div>`);
+      if (Store.pushState && Store.pushState() === 'off' && later <= now.date) banners.push(`<div class="card" id="pushCard" style="margin:0"><b>🔔 受け取り忘れを通知で知らせます</b><p class="small muted" style="margin:4px 0 10px">お弁当を頼んだ日に、12:25ごろと16:00ごろの時点で「受け取りました」を押していなければ通知が届きます。</p><div class="row"><button class="btn pri" id="pushOn">通知をオンにする</button><button class="btn" id="pushLater">今はしない</button></div></div>`);
       if (t && !t.pickup_at && now.time >= '12:00') banners.push('<div class="alert">お弁当を受け取ったら「受け取りました」を押してください。</div>');
       const nextO = next ? act.find((o) => o.date === next) : null;
       const contact = esc(App.M.settings.contact || '事務所');

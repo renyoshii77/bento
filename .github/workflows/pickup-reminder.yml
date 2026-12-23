@@ -1,4 +1,4 @@
-name: 受け取り忘れの通知（毎日12:25・cron-job.orgから起動）
+name: 受け取り忘れの通知（毎日12:25と16:00・cron-job.orgから起動）
 on:
   schedule:
     - cron: '30 3 * * *'   # 予備。GitHubの都合で数時間遅れることがあり、14時を過ぎたら送らない。本番は cron-job.org が毎日12:25に起動する
@@ -6,6 +6,10 @@ on:
     inputs:
       check:
         description: 1＝送らずに相手の数と接続だけ確かめる／0＝本当に送る／2＝今日は送った扱いにする
+        required: false
+        default: '1'
+      slot:
+        description: 1＝お昼（12:25）の分／2＝夕方（16:00）の分
         required: false
         default: '1'
       test_emp:
@@ -23,4 +27,5 @@ jobs:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           CHECK: ${{ github.event_name == 'workflow_dispatch' && inputs.check || '' }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
+          SLOT: ${{ github.event_name == 'workflow_dispatch' && inputs.slot || '1' }}
           TEST_EMP: ${{ github.event_name == 'workflow_dispatch' && inputs.test_emp || '' }}

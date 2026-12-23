@@ -106,11 +106,11 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/24 10:00',
+  VERSION: '12/24 11:00',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   pushInfo() {
     const st = Store.pushState ? Store.pushState() : 'unsupported';
-    const note = '<p class="small muted" style="margin:0 0 10px">頼んだ日に、12:25ごろまでに「受け取りました」を押していなければ届きます（日勤の注文だけ）。</p>';
+    const note = '<p class="small muted" style="margin:0 0 10px">頼んだ日に、12:25ごろと16:00ごろの時点で「受け取りました」を押していなければ届きます（日勤の注文だけ）。</p>';
     if (st === 'on') return note + '<p style="margin:0 0 10px">✔ この端末はオンになっています</p><button class="btn" id="pushOff2">オフにする</button>';
     if (st === 'off') return note + '<button class="btn pri" id="pushOn2">通知をオンにする</button>';
     if (st === 'denied') return note + '<div class="alert">通知がブロックされています。スマホの設定で、このアプリ（またはブラウザ）の通知を許可してください。</div>';
