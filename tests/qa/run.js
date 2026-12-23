@@ -395,9 +395,9 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     }));
     const wall = Date.now() - s0; const st = stats(lat); const per = Math.round((reads.n - r0) / Math.max(1, lat.length));
     await Promise.all(cs.map((c) => c.close().catch(() => {})));
-    metrics.openLoad.push({ n: lat.length + err, p50: st.p50, p95: st.p95, max: st.max, wall, readsPer: per, err });
-    log(`  ${lat.length + err}人が同時に開く：ホームが出るまで 中央値${st.p50}ms・95%の人が${st.p95}ms以内・いちばん遅い人${st.max}ms・全員そろうまで${wall}ms・1人あたりの読み込み約${per}件・エラー${err}`);
-    await T('同時に開く', `${lat.length + err}人が同時に開いても、全員エラーなくホームが出る`, async () => expect(err === 0 && lat.length > 0, `エラー${err}${errs.length ? '（' + errs[0] + '）' : ''}・中央値${st.p50}ms・最大${st.max}ms`));
+    metrics.openLoad.push({ n: lat.length + err, med: st.med, p95: st.p95, max: st.max, wall, readsPer: per, err });
+    log(`  ${lat.length + err}人が同時に開く：ホームが出るまで 中央値${st.med}ms・95%の人が${st.p95}ms以内・いちばん遅い人${st.max}ms・全員そろうまで${wall}ms・1人あたりの読み込み約${per}件・エラー${err}`);
+    await T('同時に開く', `${lat.length + err}人が同時に開いても、全員エラーなくホームが出る`, async () => expect(err === 0 && lat.length > 0, `エラー${err}${errs.length ? '（' + errs[0] + '）' : ''}・中央値${st.med}ms・最大${st.max}ms`));
   }
 
   log('== 同時アクセス（テスト用データベース上での測定）');
