@@ -261,7 +261,9 @@ with sync_playwright() as p:
         # PC：上の帯に今日の日付。スマホでは出さない
         pg2, errs2 = start(b, 'tA', (1366, 768))
         dt = pg2.locator('.topbar .tdate'); today = pg2.evaluate("()=>{ const d=L.jst().date; return Number(d.slice(5,7))+'月'+Number(d.slice(8))+'日' }")
-        rec('PCの上の帯に今日の日付が出る', dt.is_visible() and today in dt.inner_text(), dt.inner_text())
+        wide = pg2.evaluate("()=>innerWidth") >= 900  # 機種を再現している時は画面の幅が機種のものになる
+        if wide: rec('PCの上の帯に今日の日付が出る', dt.is_visible() and today in dt.inner_text(), dt.inner_text())
+        else: rec('幅の狭い機種では上の帯の日付は出さない', not dt.is_visible() and today in dt.inner_text(), DEVICE)
         pg2.close()
         pg3, errs3 = start(b, 'tU')
         rec('スマホでは上の帯の日付は出さない（名前が切れないように）', not pg3.locator('.topbar .tdate').is_visible())
