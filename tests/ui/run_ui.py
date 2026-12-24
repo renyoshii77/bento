@@ -264,6 +264,10 @@ with sync_playwright() as p:
         wide = pg2.evaluate("()=>innerWidth") >= 900  # 機種を再現している時は画面の幅が機種のものになる
         if wide: rec('PCの上の帯に今日の日付が出る', dt.is_visible() and today in dt.inner_text(), dt.inner_text())
         else: rec('幅の狭い機種では上の帯の日付は出さない', not dt.is_visible() and today in dt.inner_text(), DEVICE)
+        go(pg2, '/admin/employees', 1000)
+        n2 = pg2.evaluate("()=>[...document.querySelectorAll('#main [data-pw],#main [data-off],#main [data-on],#main [data-rm]')].filter(x=>x.offsetParent).length")
+        e2 = pg2.locator('#main [data-ed]:visible').count()
+        rec('広い画面の従業員の表も、ボタンは「編集・その他」だけ', n2 == 0 and e2 > 0, dict(row=n2, ed=e2))
         pg2.close()
         pg3, errs3 = start(b, 'tU')
         rec('スマホでは上の帯の日付は出さない（名前が切れないように）', not pg3.locator('.topbar .tdate').is_visible())

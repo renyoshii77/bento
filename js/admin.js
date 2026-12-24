@@ -325,7 +325,7 @@
         <div class="tablewrap mtable" style="margin-top:10px"><table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
         ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}${e.alias ? `<div class="small muted">${esc(e.alias)}</div>` : ''}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
           <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}${e.menu_editor ? ' <span class="chip none">メニュー担当</span>' : ''}${pushSet.has(e.id) ? ' <span class="chip pick" title="受け取り忘れの通知がオン">🔔 通知オン</span>' : ''}</td><td>${e.active ? (e.pending ? '<span class="chip none">パスワード未登録</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>
-          <td class="nowrap"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button><button class="btn sm danger" data-rm="${esc(e.id)}">削除</button>`}</td></tr>`).join('')}</tbody></table></div>
+          <td class="nowrap"><button class="btn sm" data-ed="${esc(e.id)}">編集・その他</button></td></tr>`).join('')}</tbody></table></div>
         <p class="small muted">無効化するとログインできなくなります（過去の注文は残ります）。無効にした人は「削除」で一覧から消せます（注文の記録は残ります）。</p></div>`;
       let tq; $('#q', el).oninput = (e) => { clearTimeout(tq); tq = setTimeout(async () => { q = e.target.value; await render(); const i = $('#q', el); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
       $('#fd', el).onchange = (e) => { fd = e.target.value; render(); };
@@ -333,13 +333,9 @@
       $('#off', el).onchange = (e) => { showOff = e.target.checked; render(); };
       $('#add', el).onclick = () => form(null);
       $('#imp', el).onclick = () => importEmployees(render);
-      $$('[data-rm]', el).forEach((b) => b.onclick = () => actRm(b.dataset.rm));
       $$('[data-ed]', el).forEach((b) => b.onclick = () => form(all.find((e) => e.id === b.dataset.ed)));
-      $$('[data-pw]', el).forEach((b) => b.onclick = () => actPw(b.dataset.pw));
-      $$('[data-off]', el).forEach((b) => b.onclick = () => actOff(b.dataset.off));
-      $$('[data-on]', el).forEach((b) => b.onclick = () => actOn(b.dataset.on));
     };
-    // 従業員の操作（一覧のボタンと、編集画面の「その他の操作」から使う）
+    // 従業員の操作（編集画面の「その他の操作」から使う。一覧には「編集・その他」だけ出す）
     async function actRm(id) { const e = all.find((x) => x.id === id);
         if (await App.confirm('従業員の削除', `${esc(e.name)}（${esc(e.id)}）を削除します。過去の注文の記録は残ります。`, '削除する', true)) { await App.run(() => Store.deleteEmployee(e), '削除しました'); render(); } }
     async function actPw(id) { const e = all.find((x) => x.id === id);
