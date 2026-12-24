@@ -74,7 +74,7 @@
       // 会社カレンダーが2か月先まで入っていなければ知らせる
       Store.calendarLastDate().then((last) => {
         if (last && last >= L.addDays(now.date, 60)) return;
-        calWarn = `<a class="calwarn" href="#/admin/calendar" title="この先の休み（祝日・会社休日）を入れないと、休みの日にも注文できてしまいます">📅 会社カレンダーが${last ? ` ${md(last)} まで` : 'まだ'}しか入っていません <b>入れる ›</b></a>`;
+        calWarn = `<a class="calwarn" href="#/admin/calendar" title="この先の休み（祝日・会社休日）を入れないと、休みの日にも注文できてしまいます">📅 会社カレンダーは${last ? ` ${md(last)} まで` : 'まだ空です'} <b>入れる ›</b></a>`;
         const b = $('#calWarn', el); if (b) b.innerHTML = calWarn;
       }).catch(() => {});
       // 今日が休みの日は、最初から次の出勤日を表示
@@ -174,7 +174,7 @@
           <div class="cal-head"><button class="btn sm" id="prev">‹ 前月</button><div class="ym">${App.ymLabel(st.ym)}</div><button class="btn sm" id="next">翌月 ›</button></div>
           <div class="cal">${'日月火水木金土'.split('').map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${'<div class="day blank"></div>'.repeat(first)}
             ${days.map((d) => `<div class="${cls(d)}" ${sty(d)} data-date="${d.date}" role="button" tabindex="0"><span class="dn">${Number(d.date.slice(8))}</span><span class="st">${stat(d)}</span></div>`).join('')}</div>
-          <div class="legend small">${types.map((t) => { const c = App.typeColor(t.id); return `<span class="chip" style="background:${c.l};color:${c.d};border-color:${c.c}">● ${esc(t.name)}</span>`; }).join('')}<span class="chip hol">休・祝 お休み</span><span class="chip none">✓ 受け取り済み</span><span class="chip none">★ 選択中</span></div>
+          <div class="legend small">${types.map((t) => { const c = App.typeColor(t.id); return `<span class="lg"><i style="background:${c.c}"></i>${esc(t.name)}</span>`; }).join('')}<span class="lg"><i style="background:#d9dfdc"></i>休み</span><span class="lg">✓ 受取済</span></div>
           <div class="row between" style="margin-top:12px"><a class="btn sm" href="#/menu">📋 今週・来週のメニュー</a>
             <label class="small row" style="gap:6px">届け先<select class="input" id="site" style="width:auto;min-height:38px">${M.sites.filter((s) => s.active).map((s) => `<option value="${s.id}" ${s.id === st.site ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label></div>
           <p class="small muted" style="margin:8px 0 0">当日分の締切：日勤 <b>${esc(L.dlText(S, 'day'))}</b>・夜勤 <b>${esc(L.dlText(S, 'night'))}</b></p>
@@ -222,7 +222,7 @@
       $$('.day[data-date]', el).forEach((n) => n.onclick = () => {
         const d = days.find((x) => x.date === n.dataset.date);
         if (d.order) return orderDialog(d);
-        if (!d.orderable) return App.toast(`${md(d.date)} は${d.label}のため注文できません${d.note ? `（${d.note}）` : ''}`, true);
+        if (!d.orderable) return App.toast(`${md(d.date)} は${d.label}です${d.note ? `（${d.note}）` : ''}`, 'info');
         if (d.deadline_passed) return App.alertBox(`${md(d.date)} は締め切りました`, `<p>${d.date === L.jst().date ? '本日分' : 'この日'}の${L.shiftLabel(st.shift)}の注文は <b>${esc(L.dlText(S, st.shift))}</b> で締め切りました。アプリからは注文できません。</p><div class="alert">どうしても必要な場合は、<b>${esc(M.settings.contact || '事務所')}</b> に連絡してください。</div>`);
         // 同じお弁当で選んだ日をもう一度タップ → 外す／違うお弁当を選んでからタップ → そのお弁当に変える
         if (st.sel.get(d.date) === st.defType) st.sel.delete(d.date); else st.sel.set(d.date, st.defType);
@@ -321,7 +321,7 @@
     const now = L.jst();
     App.watch(Store.watchOrdersOfEmp(App.me.emp, (orders) => {
       const t = orders.find((o) => o.date === now.date && o.status === 'active');
-      el.innerHTML = `<h1>受け取り確認</h1><div class="card center" style="padding:28px 16px"><p class="muted">${md(now.date)}</p>
+      el.innerHTML = `<h1>受け取り確認</h1><div class="card center" style="padding:20px 16px 24px"><p class="pkday">今日 ${md(now.date)}</p>
         ${!t ? '<p style="font-size:1.1rem">本日のお弁当の注文はありません。</p>'
           : t.pickup_at ? `<div class="pkdone"><div class="pkbig">✔ ${esc(t.pickup_at.slice(11, 16))} 受け取り済み</div><p style="margin:10px 0 0">${esc(App.type(t.type_id).name)}・${esc(App.site(t.site_id))}</p></div><button class="btn sm" id="unpk" style="margin-top:16px">間違えて押した時は取り消す</button>`
           : `<div class="pkwhat" style="--c:${App.typeColor(t.type_id).c};--cl:${App.typeColor(t.type_id).l};--cd:${App.typeColor(t.type_id).d}"><div class="pkk">あなたのお弁当</div><div class="pkt">${esc(App.type(t.type_id).name)}</div><div class="pks"><span class="ic">${App.icon('pin')}</span>${esc(App.site(t.site_id))}<span class="muted">・${yen(t.price)}${L.shiftOf(t) === 'night' ? '・夜勤' : ''}</span></div></div>

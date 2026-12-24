@@ -13,8 +13,8 @@ const App = {
   $(sel, root = document) { return root.querySelector(sel); },
   $$(sel, root = document) { return [...root.querySelectorAll(sel)]; },
   toast(msg, err) {
-    const d = document.createElement('div'); d.textContent = msg; if (err) d.className = 'err';
-    App.$('#toast').appendChild(d); setTimeout(() => d.remove(), err ? 5000 : 2600);
+    const d = document.createElement('div'); d.textContent = msg; if (err) d.className = err === 'info' ? 'info' : 'err'; // info＝お知らせ（灰色）
+    App.$('#toast').appendChild(d); setTimeout(() => d.remove(), err === true ? 5000 : 2600);
   },
   async run(fn, okMsg) {
     try { const r = await fn(); if (okMsg) App.toast(okMsg); return r; }
@@ -109,11 +109,11 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/25 06:30',
+  VERSION: '12/25 07:30',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   pushInfo() {
     const st = Store.pushState ? Store.pushState() : 'unsupported';
-    const note = '<p class="small muted" style="margin:0 0 10px">頼んだ日に、12:25ごろと16:00ごろの時点で「受け取りました」を押していなければ届きます（日勤の注文だけ）。</p>';
+    const note = '<p class="small muted" style="margin:0 0 10px">12:25ごろと16:00ごろに、押し忘れていたら通知が届きます（日勤の注文だけ）。</p>';
     if (st === 'on') return note + '<p style="margin:0 0 10px">✔ この端末はオンになっています</p><button class="btn" id="pushOff2">オフにする</button>';
     if (st === 'off') return note + '<button class="btn pri" id="pushOn2">通知をオンにする</button>';
     if (st === 'denied') return note + '<div class="alert">通知がブロックされています。スマホの設定で、このアプリ（またはブラウザ）の通知を許可してください。</div>';
@@ -259,7 +259,7 @@ const App = {
       <form class="card" id="rf" autocomplete="on">
         <div class="field"><label class="f" for="re">社員番号</label><input class="input" id="re" name="username" autocomplete="username" inputmode="latin" required></div>
         <div class="field"><label class="f" for="rn">氏名（会社に登録している名前）</label><input class="input" id="rn" autocomplete="name" placeholder="例：山田 太郎" required></div>
-        <p class="small muted" style="margin:-6px 0 12px">会社に登録している書き方で入れてください（外国籍の方はカタカナ）。スペースはなくても、ひらがな・カタカナや全角・半角が違っても大丈夫です。</p>
+        <p class="small muted" style="margin:-6px 0 12px">会社に登録している書き方で（外国籍の方はカタカナ）。スペースや全角・半角の違いは大丈夫です。</p>
         <div class="field"><label class="f" for="rd">部署</label><select class="input" id="rd" required><option value="">読み込み中…</option></select></div>
         <div class="field"><label class="f" for="rs">いつもの届け先（お弁当を受け取る場所）</label><select class="input" id="rs" required><option value="">読み込み中…</option></select></div>
         <div class="field"><label class="f" for="r1">パスワード（4文字以上・数字4桁でもOK）</label><input class="input" id="r1" type="password" autocomplete="new-password" minlength="4" required></div>

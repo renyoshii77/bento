@@ -459,3 +459,28 @@ h2 .ic svg{width:20px;height:20px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .topbar .brand{display:flex;align-items:center;gap:8px}
 .sk{background:linear-gradient(90deg,#dde6e1 0%,#edf2ef 50%,#dde6e1 100%);background-size:200% 100%}
+
+/* お知らせ（灰色）：叱られている感じを出さない */
+#toast div.info{background:#3c4a45}
+/* 色の見本：小さい丸＋名前を1行に */
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;color:var(--sub)}
+.lg{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.lg i{display:inline-block;width:11px;height:11px;border-radius:4px}
+/* 日別注文者一覧の件数 */
+.sumchips{display:flex;flex-wrap:wrap;gap:6px}
+.sc{display:inline-flex;align-items:baseline;gap:6px;background:#f1f5f3;border-radius:10px;padding:5px 10px}
+.sc small{color:var(--sub);font-size:.75rem}.sc b{font-size:1rem}
+.sc.warn{background:var(--warn-l)}.sc.warn b{color:#a5450f}
+/* 日別注文者一覧（PC）：操作ボタンは折り返して、表が画面からはみ出さないように */
+/* 部署・届け先の追加欄はボタンで開く */
+.addbox{margin-top:12px}
+.addbox>summary{list-style:none;display:inline-flex}
+.addbox>summary::-webkit-details-marker{display:none}
+.addbox[open]>summary{display:none}
+/* 受け取り確認の日付 */
+.pkday{margin:0 0 12px;font-weight:800;font-size:1.05rem;color:var(--ink)}
+.dtable td .btn{margin-right:4px}
+.dtable th,.dtable td{padding:8px 8px}
+.legend{gap:4px 10px}
+.t td.ops2{white-space:normal;width:190px;min-width:190px}
+.t td.ops2 .btn{margin:2px 3px 2px 0;padding:5px 9px}

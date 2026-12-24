@@ -102,7 +102,8 @@
     const draw = () => {
       const r = rows(); const actv = r.filter((o) => o.status === 'active');
       const hid = f.showcx ? 0 : orders.filter((o) => o.status !== 'active').length;
-      $('#sum', el).textContent = `${hid ? `キャンセル ${hid}件は非表示・` : ''}${r.length}件（注文 ${actv.length} / 受け取り済み ${actv.filter((o) => o.pickup_at).length} / 未受け取り ${actv.filter((o) => !o.pickup_at).length} / 合計 ${yen(actv.reduce((s, o) => s + o.price, 0))}）`;
+      const npk = actv.filter((o) => o.pickup_at).length;
+      $('#sum', el).innerHTML = `<div class="sumchips"><span class="sc"><small>注文</small><b>${actv.length}</b></span><span class="sc"><small>受け取り済み</small><b>${npk}</b></span><span class="sc ${actv.length - npk ? 'warn' : ''}"><small>未受け取り</small><b>${actv.length - npk}</b></span><span class="sc"><small>合計</small><b>${yen(actv.reduce((s, o) => s + o.price, 0))}</b></span></div>${hid ? `<div class="small muted" style="margin-top:6px">キャンセル ${hid}件は非表示</div>` : ''}`;
       const shiftChip = (o) => (L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '<span class="chip none">☀️ 日勤</span>');
       const btns = (o) => `${o.status === 'active' ? `${o.pickup_at ? `<button class="btn sm" data-a="unpick" data-id="${o.id}">チェック取消</button>` : `<button class="btn sm" data-a="pick" data-id="${o.id}">代理チェック</button>`}<button class="btn sm" data-a="edit" data-id="${o.id}">変更</button><button class="btn sm danger" data-a="cancel" data-id="${o.id}">取消</button>` : ''}<button class="btn sm" data-a="log" data-id="${o.id}">履歴</button>`;
       // スマホは1人1枚のカード（表は横にずらさないと見えないため）
@@ -112,12 +113,11 @@
         <div class="dmeta"><span class="nowrap"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b>${esc(App.type(o.type_id).name)}</b> ${yen(o.price)}</span><span class="nowrap">${esc(App.site(o.site_id))}</span>${shiftChip(o)}</div>
         <div class="row between" style="gap:6px;flex-wrap:nowrap"><div class="small muted one" style="min-width:0">${esc(App.dept(o.e.dept_id) || '部署未設定')}・注文 ${esc(L.orderedAt(o).slice(5, 16))}${o.cancel_reason ? `・理由：${esc(o.cancel_reason)}` : ''}</div><button class="linkbtn" data-a="log" data-id="${o.id}">履歴</button></div>
         ${o.status === 'active' ? `<div class="row" style="gap:6px;margin-top:8px">${btns(o).replace(/<button class="btn sm" data-a="log"[^>]*>履歴<\/button>/, '')}</div>` : ''}</div>`).join('') || '<p class="muted center">該当する注文はありません</p>'}</div>`;
-      $('#tbl', el).innerHTML = cards + `<div class="tablewrap mtable"><table class="t"><thead><tr><th>勤務</th><th>社員番号</th><th>氏名</th><th>部署</th><th>届け先</th><th>注文内容</th><th class="n">金額</th><th>注文日時</th><th>状態</th><th>受け取り</th><th>操作</th></tr></thead><tbody>
-        ${r.map((o) => `<tr><td>${L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '<span class="chip none">☀️ 日勤</span>'}</td><td>${esc(o.emp)}</td><td class="nowrap">${esc(o.e.name)}</td><td>${esc(App.dept(o.e.dept_id))}</td><td>${esc(App.site(o.site_id))}</td>
+      $('#tbl', el).innerHTML = cards + `<div class="tablewrap mtable"><table class="t dtable"><thead><tr><th>勤務</th><th>氏名</th><th>部署</th><th>届け先</th><th>注文内容</th><th class="n">金額</th><th>注文日時</th><th>受け取り</th><th>操作</th></tr></thead><tbody>
+        ${r.map((o) => `<tr style="${o.status === 'active' ? '' : 'opacity:.65'}"><td>${shiftChip(o)}</td><td class="nowrap"><b>${esc(o.e.name)}</b><div class="small muted">${esc(o.emp)}</div></td><td>${esc(App.dept(o.e.dept_id))}</td><td>${esc(App.site(o.site_id))}</td>
           <td class="nowrap"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span>${esc(App.type(o.type_id).name)}</td><td class="n">${yen(o.price)}</td><td class="small nowrap">${esc(L.orderedAt(o).slice(5, 16))}</td>
-          <td>${o.status === 'active' ? '<span class="chip ok">● 注文済み</span>' : `<span class="chip cancel">✕ 取消</span>${o.cancel_reason ? `<div class="small muted">${esc(o.cancel_reason)}</div>` : ''}`}</td>
-          <td class="nowrap">${o.status !== 'active' ? '-' : o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未</span>'}</td>
-          <td class="nowrap">${o.status === 'active' ? `${o.pickup_at ? `<button class="btn sm" data-a="unpick" data-id="${o.id}">チェック取消</button>` : `<button class="btn sm" data-a="pick" data-id="${o.id}">代理チェック</button>`}<button class="btn sm" data-a="edit" data-id="${o.id}">変更</button><button class="btn sm danger" data-a="cancel" data-id="${o.id}">取消</button>` : ''}<button class="btn sm" data-a="log" data-id="${o.id}">履歴</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted center">該当する注文はありません</td></tr>'}</tbody></table></div>`;
+          <td class="nowrap">${o.status !== 'active' ? `<span class="chip cancel">✕ 取消</span>${o.cancel_reason ? `<div class="small muted">${esc(o.cancel_reason)}</div>` : ''}` : o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未</span>'}</td>
+          <td class="ops2">${btns(o).replace(/<button class="btn sm" data-a="log"[^>]*>履歴<\/button>/, '')}<button class="linkbtn" data-a="log" data-id="${o.id}">履歴</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted center">該当する注文はありません</td></tr>'}</tbody></table></div>`;
       $$('[data-a]', el).forEach((b) => b.onclick = () => act(b.dataset.a, r.find((o) => o.id === b.dataset.id)));
     };
     const act = async (a, o) => {
@@ -295,7 +295,7 @@
             <div class="stat pri"><div class="k">合計金額</div><div class="v" style="font-size:1.15rem">${yen(rows.reduce((t, r) => t + r.amount, 0))}</div></div></div>
           <div class="list mlist">${rows.length ? rows.map((r) => `<div class="it"><div class="grow" style="min-width:0"><div class="one"><b>${esc(group === 'employee' ? r.label[1] : r.label[0])}</b>${group === 'employee' ? `<span class="muted small">　${esc(r.label[0])}・${esc(r.label[2] || '')}</span>` : ''}</div>
             <div class="small muted">${types.map((t, i) => `<span class="nowrap"><span class="tdot" style="display:inline-block;width:8px;height:8px;background:${App.typeColor(t.id).c}"></span> ${esc(t.name)} ${r.by[i]}</span>`).join('　')}</div></div>
-            <div style="text-align:right;flex:none"><b class="amtb">${yen(r.amount)}</b><div class="small muted">${r.total}回</div></div></div>`).join('') : '<p class="muted">データがありません</p>'}</div>
+            <div style="text-align:right;flex:none"><b class="amtb">${yen(r.amount)}</b><div class="small muted">${r.total}回</div></div></div>`).join('') : `<div class="empty"><span class="ic">${App.icon('calc')}</span><b>この期間の注文はありません</b></div>`}</div>
           <div class="tablewrap mtable"><table class="t"><thead><tr>${H.map((h, i) => `<th class="${i >= lead.length ? 'n' : ''}${i === lead.length ? ' amt' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
           ${R.map((r) => `<tr>${r.map((v, i) => i === lead.length ? `<td class="n amt">${yen(v)}</td>` : `<td class="${i >= lead.length ? 'n' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${H.length}" class="muted center">データがありません</td></tr>`}</tbody></table></div>
           <details class="hintd2" style="margin-top:10px"><summary class="small muted">${end >= today ? `<b>集計中</b>（締め日 ${md(end)} まで変わります）` : '<b>締め済み</b>の期間です'}</summary><p class="small muted" style="margin:2px 0 0">締め日は「設定」で変更できます。受け取らなかった分も利用金額に含みます（請求しない場合は日別一覧で取消してください）。</p></details></div>`;
@@ -354,7 +354,7 @@
     const form = (e) => App.modal(e ? '従業員の編集' : '従業員の新規登録', `
       <div class="grid md-g2"><div class="field"><label class="f">社員番号 *（ログインに使用）</label><input class="input" id="no" value="${esc(e ? e.id : '')}" ${e ? 'disabled' : ''}></div>
       <div class="field"><label class="f">氏名 *</label><input class="input" id="nm" value="${esc(e ? e.name : '')}"></div>
-      <div class="field"><label class="f">別の書き方（任意・ローマ字など）</label><input class="input" id="al" value="${esc(e ? e.alias || '' : '')}" placeholder="例：Sample Hanako"><div class="small muted">カタカナで登録した外国籍の人は、本人が打てる書き方（ローマ字）も入れてください。どちらでも登録できます。</div></div>
+      <div class="field"><label class="f">別の書き方（任意・ローマ字など）</label><input class="input" id="al" value="${esc(e ? e.alias || '' : '')}" placeholder="例：Sample Hanako"><div class="small muted">外国籍の人は、本人が打てるローマ字も入れておくと登録しやすくなります。</div></div>
       ${e ? '' : '<div class="alert info" style="grid-column:1/-1">部署と届け先は、本人が最初のログインの時に自分で選びます。</div>'}
       <div class="field" ${e ? '' : 'hidden'}><label class="f">部署</label><select class="input" id="dp"><option value="">（未設定）</option>${App.M.depts.filter((d) => d.active || (e && d.id === e.dept_id)).map((d) => `<option value="${d.id}" ${e && e.dept_id === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>
       <div class="field" ${e ? '' : 'hidden'}><label class="f">いつもの届け先 *</label><select class="input" id="st">${siteOpts(e ? e.site_id : activeSites()[0].id)}</select></div>
@@ -393,11 +393,11 @@
       const days = []; for (let d = start; d <= end; d = L.addDays(d, 1)) days.push(L.dayInfo(d, cal));
       const first = new Date(start + 'T00:00:00').getDay();
       el.innerHTML = `${head('会社カレンダー', '<button class="btn sm pri" id="imp">Excel・CSVから読み込み</button><button class="btn sm" id="tmp">臨時休業を設定</button>')}
-        <div class="card"><p class="small muted" style="margin-top:0">本社・新庄工場で共通です。何も登録していない日は「平日＝出勤・土日＝休み」になります。</p>
+        <div class="card"><p class="small muted" style="margin-top:0">本社・新庄工場で共通。日付をタップで変更できます。</p>
           <div class="cal-head"><button class="btn sm" id="pv">‹ 前月</button><div class="ym">${App.ymLabel(ym)}</div><button class="btn sm" id="nx">翌月 ›</button></div>
           <div class="cal">${'日月火水木金土'.split('').map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${'<div class="day blank"></div>'.repeat(first)}
           ${days.map((x) => { const we = [0, 6].includes(new Date(x.date + 'T00:00:00').getDay()); const extra = x.orderable && x.day_type === 'work' && we; /* 平日のふつうの出勤日は何も書かず、休みの日と土日の出勤だけ目立たせる */ return `<div class="day ${x.orderable ? '' : 'hol'} ${extra ? 'extra' : ''}" data-date="${x.date}" style="${x.registered ? 'border-width:2px' : ''}"><span class="dn">${Number(x.date.slice(8))}</span><span class="st">${x.orderable ? (x.day_type === 'work' ? (we ? '出勤' : '') : `${esc(SHORT_DAY[x.day_type])}<br>注文可`) : esc(SHORT_DAY[x.day_type])}</span>${x.note ? `<span class="st muted" style="font-weight:400">${esc(x.note.slice(0, 6))}</span>` : ''}</div>`; }).join('')}</div>
-          <p class="small muted" style="margin-top:8px">何も書いていない日＝ふつうの出勤日（注文できる）。灰色＝休み。緑の「出勤」＝土日の出勤日。太枠＝個別に設定した日。日付をタップして変更できます。</p></div>`;
+          <div class="legend small" style="margin-top:10px"><span class="lg"><i style="background:#fff;border:1px solid #cfd8d4"></i>出勤（注文できる）</span><span class="lg"><i style="background:#d9dfdc"></i>休み</span><span class="lg"><i style="background:#e3f4ea;border:1px solid #1f8a5e"></i>土日の出勤</span><span class="lg"><i style="background:#fff;border:2px solid #556"></i>個別に設定</span></div></div>`;
       $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
       $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
       $$('.day[data-date]', el).forEach((n) => n.onclick = () => edit(days.find((x) => x.date === n.dataset.date)));
@@ -540,8 +540,8 @@
       const box = (col, label, rows, hint) => `<div class="card"><h2 style="margin:0 0 4px">${label}<span class="muted small">（${rows.filter((x) => x.active).length}件）</span></h2>${hint.length > 40 ? `<details class="hintd2"><summary class="small muted">${hint.split('。')[0]}。</summary><p class="small muted" style="margin:2px 0 0">${hint.split('。').slice(1).join('。')}</p></details>` : `<p class="small muted" style="margin:0 0 10px">${hint}</p>`}
         <div class="list">${rows.map((x) => `<div class="it"><span class="grow one" style="${x.active ? '' : 'opacity:.5'}"><b>${esc(x.name)}</b>${x.active ? '' : '（使わない）'}</span>
           <button class="btn sm" data-rn="${col}:${x.id}">名前変更</button><button class="btn sm" data-tg="${col}:${x.id}:${x.active ? 0 : 1}">${x.active ? '使わない' : '使う'}</button>${x.active ? '' : `<button class="btn sm danger" data-del="${col}:${x.id}">削除</button>`}</div>`).join('') || '<p class="muted">まだありません</p>'}</div>
-        <div class="field" style="margin-top:12px"><label class="f">${label}を追加（1行に1つ、まとめて入れられます）</label><textarea class="input" id="add_${col}" rows="3" placeholder="${col === 'depts' ? '例：\n包装課\n製剤課' : '例：\n本社\n新庄工場'}"></textarea></div>
-        <div class="row" style="justify-content:flex-end">${col === 'depts' ? '<button class="btn sm" id="roster">名簿の部署をまとめて入れる</button>' : ''}<button class="btn pri" data-add="${col}">追加する</button></div></div>`;
+        <details class="addbox"><summary class="btn sm">＋ ${label}を追加</summary><div class="field" style="margin-top:10px"><label class="f">1行に1つ、まとめて入れられます</label><textarea class="input" id="add_${col}" rows="3" placeholder="${col === 'depts' ? '例：\n包装課\n製剤課' : '例：\n本社\n新庄工場'}"></textarea></div>
+        <div class="row" style="justify-content:flex-end">${col === 'depts' ? '<button class="btn sm" id="roster">名簿の部署をまとめて入れる</button>' : ''}<button class="btn pri" data-add="${col}">追加する</button></div></details></div>`;
       el.innerHTML = `${head('部署・届け先')}
         ${box('depts', '部署', M.depts, '本人がはじめての登録で選びます。月別集計や従業員の絞り込みに使います。使わなくなった部署は「使わない」にすると選択肢から消えます（過去の記録は残ります）。')}
         ${box('sites', '届け先', M.sites, 'お弁当を届ける場所です。業者に伝える数は届け先ごとに出ます。')}`;
@@ -589,7 +589,7 @@
           <div><label class="f">締め日（月別集計・マイページの金額）</label><select class="input" name="close_day">${[5, 10, 15, 20, 25].map((d) => `<option value="${d}" ${Number(S.close_day ?? 15) === d ? 'selected' : ''}>毎月${d}日締め</option>`).join('')}<option value="0" ${Number(S.close_day ?? 15) === 0 ? 'selected' : ''}>月末締め</option></select></div></div>
           <button class="btn pri" style="margin-top:10px">保存</button></form>
         <div class="card"><h2>お弁当の価格</h2><p class="small muted" style="margin-top:0">変更後の新しい注文から適用されます（注文済みの金額は変わりません）。</p>
-          ${M.types.map((t) => `<div class="it row" style="padding:6px 0"><span class="tdot" style="background:${App.typeColor(t.id).c}"></span><span style="width:120px">${esc(t.name)}</span><input type="number" class="input" data-price="${t.id}" value="${t.price}" style="max-width:140px" inputmode="numeric"> 円</div>`).join('')}
+          ${M.types.map((t) => `<div class="it row" style="padding:6px 0;flex-wrap:nowrap"><span class="tdot" style="background:${App.typeColor(t.id).c}"></span><span style="width:120px">${esc(t.name)}</span><input type="number" class="input" data-price="${t.id}" value="${t.price}" style="max-width:140px" inputmode="numeric"><span style="flex:none">円</span></div>`).join('')}
           <button class="btn pri" id="savePrice" style="margin-top:10px">価格を保存</button></div>
         <div class="card"><div class="row between"><div><h2 style="margin:0">部署・届け先</h2><p class="small muted" style="margin:4px 0 0">部署は ${M.depts.filter((d) => d.active).length}件、届け先は ${M.sites.filter((d) => d.active).length}件 登録されています。</p></div><a class="btn pri sm" href="#/admin/depts">部署・届け先を編集</a></div></div>
         <div class="card"><h2>データの控え</h2><p class="small muted" style="margin-top:0">無料プランは自動バックアップがありません。月に1回、先月分をExcelで保存しておくと安心です。従業員・カレンダーも一緒に保存されます。</p>
