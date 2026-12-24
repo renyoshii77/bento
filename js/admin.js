@@ -18,9 +18,9 @@
       const text = `【${L.shiftLabel(sh)}】\n` + sites.map(({ s, list }) => `${s.name}：` + line(list).map(({ t, n }) => `${t.name}${n}個`).join('、') + `（計${list.length}個）`).join('\n') + `\n${L.shiftLabel(sh)}の合計${act.length}個`;
       const html = `<div class="shiftblock sh-${sh}"><div class="row between"><div class="shifthead" style="margin:0"><span class="tag sh-${sh}">${sh === 'night' ? '🌙 夜勤' : '☀️ 日勤'}</span><span>計 <b style="font-size:1.3rem">${act.length}</b> 個</span></div>
           ${passed ? '<span class="chip ok">締切済み・確定</span>' : `<span class="chip warn">確定前（${esc(L.dlText(S, sh))}締切）</span>`}</div>
-        ${sites.map(({ s, list }) => `<div class="phrow"><div class="phsite">${esc(s.name)}<span>計 <b>${list.length}</b> 個</span></div>
-          <div class="phitems">${line(list).map(({ t, n }) => { const c = App.typeColor(t.id); return `<div class="phitem" style="border-color:${c.c};background:${c.l};color:${c.d}"><span>${esc(t.name)}</span><b>${n}</b></div>`; }).join('')}</div></div>`).join('')}
-        <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn sm" data-copy="${esc(`${md(date)}のお弁当\n` + text)}">📋 ${L.shiftLabel(sh)}を文字でコピー</button></div></div>`;
+        ${act.length ? sites.map(({ s, list }) => list.length ? `<div class="phrow"><div class="phsite">${esc(s.name)}<span>計 <b>${list.length}</b> 個</span></div>
+          <div class="phitems">${line(list).map(({ t, n }) => { const c = App.typeColor(t.id); return `<div class="phitem${n ? '' : ' zero'}" style="border-color:${c.c};background:${c.l};color:${c.d}"><span>${esc(t.name)}</span><b>${n}</b></div>`; }).join('')}</div></div>` : `<div class="phrow phnone"><div class="phsite">${esc(s.name)}<span>注文なし（0個）</span></div></div>`).join('')
+        + `<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn sm" data-copy="${esc(`${md(date)}のお弁当\n` + text)}">📋 ${L.shiftLabel(sh)}を文字でコピー</button></div>` : '<p class="phempty">この日の注文はありません</p>'}</div>`;
       return { html, n: act.length };
     };
     const d = part('day'); const n = part('night');
@@ -84,12 +84,13 @@
     el.innerHTML = `${head('日別注文者一覧', '<button class="btn pri sm" id="addO">＋ 注文を追加</button>')}
       <div class="alert info small" style="margin-bottom:12px">締切後に事務所へ連絡があった注文は「＋ 注文を追加」で入れてください。取消は各行の「取消」から。業者に伝える数と月の集計にそのまま反映されます。</div>
       <div class="card"><div class="grid md-g3">
-        <div><label class="f">日付</label><input type="date" class="input" id="f_date" value="${f.date}"></div>
+        <div><label class="f">日付</label><input type="date" class="input" id="f_date" value="${f.date}"></div></div>
+        <details class="fmore" id="fmore" ${f.shift || f.site || window.innerWidth >= 900 ? 'open' : ''}><summary>もっと絞り込む<span id="fcount" class="chip pick" style="margin-left:6px;${f.shift || f.site ? '' : 'display:none'}"></span></summary><div class="grid md-g3" style="margin-top:8px">
         <div><label class="f">勤務</label><select class="input" id="f_shift"><option value="">日勤・夜勤すべて</option><option value="day" ${f.shift === 'day' ? 'selected' : ''}>☀️ 日勤</option><option value="night" ${f.shift === 'night' ? 'selected' : ''}>🌙 夜勤</option></select></div>
         <div><label class="f">届け先</label><select class="input" id="f_site">${siteOpts(f.site, 'すべて')}</select></div>
         <div><label class="f">部署</label><select class="input" id="f_dept"><option value="">すべて</option>${App.M.depts.filter((d) => d.active).map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select></div>
         <div><label class="f">種類</label><select class="input" id="f_type"><option value="">すべて</option>${App.M.types.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>
-        <div><label class="f">氏名・社員番号で検索</label><input class="input" id="f_q" placeholder="例：山田"></div></div>
+        <div><label class="f">氏名・社員番号で検索</label><input class="input" id="f_q" placeholder="例：山田"></div></div></details>
         <div class="row" style="margin-top:8px"><label class="check"><input type="checkbox" id="f_unpicked" ${f.unpicked ? 'checked' : ''}> 未受け取り者のみ</label><label class="check"><input type="checkbox" id="f_showcx"> キャンセルした人も出す</label><span class="grow"></span><button class="btn sm" id="xc">CSV出力</button><button class="btn sm" id="xx">Excel出力</button></div></div>
       <div class="card"><div id="sum" class="small muted" style="margin-bottom:8px"></div><div class="tablewrap" id="tbl"></div></div>`;
     const rows = () => {
@@ -118,7 +119,7 @@
       if (a === 'edit') await editOrder(o, o.e.name);
       if (a === 'log') App.modal('注文の履歴', (o.log || []).map(App.logLine).join('<hr style="border:0;border-top:1px solid var(--line)">') || '履歴なし');
     };
-    const read = () => { for (const k of Object.keys(f)) { const i = $(`#f_${k}`, el); if (i) f[k] = i.type === 'checkbox' ? (i.checked ? '1' : '') : i.value; } };
+    const read = () => { for (const k of Object.keys(f)) { const i = $(`#f_${k}`, el); if (i) f[k] = i.type === 'checkbox' ? (i.checked ? '1' : '') : i.value; } const n = ['shift', 'site', 'dept', 'type', 'q'].filter((k) => f[k]).length; const c = $('#fcount', el); if (c) { c.textContent = `${n}件で絞り込み中`; c.style.display = n ? '' : 'none'; } };
     const watch = () => { if (unsub) unsub(); unsub = Store.watchOrdersByDate(f.date, (o) => { orders = o; draw(); if (needEmp(o) && !em.size && !emP) emP = empMap().then((m) => { em = m; draw(); }); }); };
     $$('input,select', el).forEach((i) => i.addEventListener(i.id === 'f_q' ? 'input' : 'change', () => { const d = f.date; read(); if (d !== f.date) watch(); else draw(); }));
     const exp = async (fmt) => {
@@ -303,10 +304,10 @@
   // ================= 従業員 =================
   P['/admin/employees'] = async (el) => {
     App.M = await Store.master(true); // 部署・届け先の最新を読み直す
-    let showOff = false; let q = ''; let fd = ''; let fs = '';
+    let showOff = false; let q = ''; let fd = ''; let fs = ''; let all = [];
     let pushSet = new Set(); try { if (Store.pushEmps) pushSet = await Store.pushEmps(); } catch (_) {} // 受け取り忘れの通知をオンにしている人
     const render = async () => {
-      const all = (await Store.employees()).sort((a, b) => (b.active - a.active) || String(a.id).localeCompare(String(b.id)));
+      all = (await Store.employees()).sort((a, b) => (b.active - a.active) || String(a.id).localeCompare(String(b.id)));
       const qk = L.nameKey(q);
       const rows = all.filter((e) => (showOff || e.active || fs === 'off') && (!q || `${e.id}${L.nameKey(e.name)}${L.nameKey(e.alias || '')}`.includes(qk))
         && (!fd || (fd === '-' ? !e.dept_id : e.dept_id === fd)) && (!fs || (fs === 'pending' ? e.pending : fs === 'admin' ? e.role === 'admin' : fs === 'off' ? !e.active : fs === 'push' ? pushSet.has(e.id) : !e.pending)));
@@ -320,7 +321,7 @@
         <div class="list mlist">${rows.map((e) => `<div class="it" style="${e.active ? '' : 'opacity:.55'};flex-wrap:wrap"><div class="grow" style="min-width:0"><div class="one"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.id)}</span></div>${(e.role === 'admin' || e.menu_editor || pushSet.has(e.id)) ? `<div class="echips" style="display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 2px">${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : ''}${e.menu_editor ? '<span class="chip none">メニュー担当</span>' : ''}${pushSet.has(e.id) ? '<span class="chip pick" title="受け取り忘れの通知がオン">🔔 通知オン</span>' : ''}</div>` : ''}
           <div class="small muted one">${esc(App.dept(e.dept_id) || '部署未設定')}・${esc(App.site(e.site_id))}${e.alias ? `・${esc(e.alias)}` : ''}</div></div>
           <div style="flex:none">${e.active ? (e.pending ? '<span class="chip none">未登録</span>' : '<span class="chip ok">登録済</span>') : '<span class="chip hol">無効</span>'}</div>
-          <div class="row" style="width:100%;gap:6px;margin-top:6px"><button class="btn sm" data-ed="${esc(e.id)}">編集</button><button class="btn sm" data-pw="${esc(e.id)}">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? `<button class="btn sm danger" data-off="${esc(e.id)}">無効化</button>` : `<button class="btn sm" data-on="${esc(e.id)}">有効化</button><button class="btn sm danger" data-rm="${esc(e.id)}">削除</button>`}</div></div>`).join('') || '<p class="muted">該当する人はいません</p>'}</div>
+          <div class="row" style="width:100%;gap:6px;margin-top:6px"><button class="btn sm" data-ed="${esc(e.id)}">編集・その他</button></div></div>`).join('') || '<p class="muted">該当する人はいません</p>'}</div>
         <div class="tablewrap mtable" style="margin-top:10px"><table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
         ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}${e.alias ? `<div class="small muted">${esc(e.alias)}</div>` : ''}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
           <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}${e.menu_editor ? ' <span class="chip none">メニュー担当</span>' : ''}${pushSet.has(e.id) ? ' <span class="chip pick" title="受け取り忘れの通知がオン">🔔 通知オン</span>' : ''}</td><td>${e.active ? (e.pending ? '<span class="chip none">パスワード未登録</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>
@@ -332,19 +333,20 @@
       $('#off', el).onchange = (e) => { showOff = e.target.checked; render(); };
       $('#add', el).onclick = () => form(null);
       $('#imp', el).onclick = () => importEmployees(render);
-      $$('[data-rm]', el).forEach((b) => b.onclick = async () => {
-        const e = all.find((x) => x.id === b.dataset.rm);
-        if (await App.confirm('従業員の削除', `${esc(e.name)}（${esc(e.id)}）を削除します。過去の注文の記録は残ります。`, '削除する', true)) { await App.run(() => Store.deleteEmployee(e), '削除しました'); render(); }
-      });
+      $$('[data-rm]', el).forEach((b) => b.onclick = () => actRm(b.dataset.rm));
       $$('[data-ed]', el).forEach((b) => b.onclick = () => form(all.find((e) => e.id === b.dataset.ed)));
-      $$('[data-pw]', el).forEach((b) => b.onclick = async () => {
-        const e = all.find((x) => x.id === b.dataset.pw);
-        if (!await App.confirm('パスワード再登録', `${esc(e.name)} さんの今のパスワードを使えなくします。<br>本人にログイン画面の「はじめての方はこちら」から、社員番号と氏名でパスワードを登録し直してもらってください。`, '再登録にする', true)) return;
-        await App.run(() => Store.resetPassword(e), '再登録できる状態にしました'); render();
-      });
-      $$('[data-off]', el).forEach((b) => b.onclick = async () => { if (await App.confirm('無効化', 'この従業員を無効化します（ログイン不可・注文履歴は残ります）。', '無効化する', true)) { await App.run(() => Store.updateEmployee(b.dataset.off, { active: false }), '無効化しました'); render(); } });
-      $$('[data-on]', el).forEach((b) => b.onclick = async () => { await App.run(() => Store.updateEmployee(b.dataset.on, { active: true }), '有効化しました'); render(); });
+      $$('[data-pw]', el).forEach((b) => b.onclick = () => actPw(b.dataset.pw));
+      $$('[data-off]', el).forEach((b) => b.onclick = () => actOff(b.dataset.off));
+      $$('[data-on]', el).forEach((b) => b.onclick = () => actOn(b.dataset.on));
     };
+    // 従業員の操作（一覧のボタンと、編集画面の「その他の操作」から使う）
+    async function actRm(id) { const e = all.find((x) => x.id === id);
+        if (await App.confirm('従業員の削除', `${esc(e.name)}（${esc(e.id)}）を削除します。過去の注文の記録は残ります。`, '削除する', true)) { await App.run(() => Store.deleteEmployee(e), '削除しました'); render(); } }
+    async function actPw(id) { const e = all.find((x) => x.id === id);
+        if (!await App.confirm('パスワード再登録', `${esc(e.name)} さんの今のパスワードを使えなくします。<br>本人にログイン画面の「はじめての方はこちら」から、社員番号と氏名でパスワードを登録し直してもらってください。`, '再登録にする', true)) return;
+        await App.run(() => Store.resetPassword(e), '再登録できる状態にしました'); render(); }
+    async function actOff(id) { if (await App.confirm('無効化', 'この従業員を無効化します（ログイン不可・注文履歴は残ります）。', '無効化する', true)) { await App.run(() => Store.updateEmployee(id, { active: false }), '無効化しました'); render(); } }
+    async function actOn(id) { await App.run(() => Store.updateEmployee(id, { active: true }), '有効化しました'); render(); }
     const form = (e) => App.modal(e ? '従業員の編集' : '従業員の新規登録', `
       <div class="grid md-g2"><div class="field"><label class="f">社員番号 *（ログインに使用）</label><input class="input" id="no" value="${esc(e ? e.id : '')}" ${e ? 'disabled' : ''}></div>
       <div class="field"><label class="f">氏名 *</label><input class="input" id="nm" value="${esc(e ? e.name : '')}"></div>
@@ -354,10 +356,12 @@
       <div class="field" ${e ? '' : 'hidden'}><label class="f">いつもの届け先 *</label><select class="input" id="st">${siteOpts(e ? e.site_id : activeSites()[0].id)}</select></div>
       <div class="field"><label class="f">権限</label><select class="input" id="rl"><option value="user">一般</option><option value="admin" ${e && e.role === 'admin' ? 'selected' : ''}>管理者</option></select>
         <label class="check" style="margin-top:8px"><input type="checkbox" id="mned" ${e && e.menu_editor ? 'checked' : ''}> メニュー担当（メニュー表を貼れる）</label></div></div>
+      ${e ? `<div class="eother"><div class="small muted" style="margin-bottom:6px">その他の操作</div><div class="row" style="gap:6px"><button class="btn sm" data-x="pw">パスワード再登録</button>${e.id === App.me.emp ? '' : e.active ? '<button class="btn sm danger" data-x="off">無効化</button>' : '<button class="btn sm" data-x="on">有効化</button><button class="btn sm danger" data-x="rm">削除</button>'}</div></div>` : ''}
       <div class="mf"><button class="btn" data-a="no">戻る</button><button class="btn pri" data-a="ok">${e ? '保存' : '登録する'}</button></div>`, {
       wide: true,
       onOpen: (m, close) => {
         $('[data-a=no]', m).onclick = () => close();
+        $$('[data-x]', m).forEach((x) => x.onclick = () => { close(); ({ pw: actPw, off: actOff, on: actOn, rm: actRm })[x.dataset.x](e.id); }); // 一覧には「編集・その他」だけ出し、押し間違いを防ぐ
         $('[data-a=ok]', m).onclick = async () => {
           const alias = $('#al', m).value.trim();
           const data = e ? { name: $('#nm', m).value.trim().replace(/　/g, ' '), alias, dept_id: $('#dp', m).value || null, site_id: $('#st', m).value, role: $('#rl', m).value, menu_editor: $('#mned', m).checked }
@@ -388,8 +392,8 @@
         <div class="card"><p class="small muted" style="margin-top:0">本社・新庄工場で共通です。何も登録していない日は「平日＝出勤・土日＝休み」になります。</p>
           <div class="cal-head"><button class="btn sm" id="pv">‹ 前月</button><div class="ym">${App.ymLabel(ym)}</div><button class="btn sm" id="nx">翌月 ›</button></div>
           <div class="cal">${'日月火水木金土'.split('').map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${'<div class="day blank"></div>'.repeat(first)}
-          ${days.map((x) => `<div class="day ${x.orderable ? '' : 'hol'}" data-date="${x.date}" style="${x.registered ? 'border-width:2px' : ''}"><span class="dn">${Number(x.date.slice(8))}</span><span class="st">${x.orderable ? (x.day_type === 'work' ? '出勤' : `${esc(SHORT_DAY[x.day_type])}<br>注文可`) : esc(SHORT_DAY[x.day_type])}</span>${x.note ? `<span class="st muted" style="font-weight:400">${esc(x.note.slice(0, 6))}</span>` : ''}</div>`).join('')}</div>
-          <p class="small muted" style="margin-top:8px">日付をタップして祝日・会社指定休日・土曜出勤などを設定します。太枠＝個別に設定した日。</p></div>`;
+          ${days.map((x) => { const we = [0, 6].includes(new Date(x.date + 'T00:00:00').getDay()); const extra = x.orderable && x.day_type === 'work' && we; /* 平日のふつうの出勤日は何も書かず、休みの日と土日の出勤だけ目立たせる */ return `<div class="day ${x.orderable ? '' : 'hol'} ${extra ? 'extra' : ''}" data-date="${x.date}" style="${x.registered ? 'border-width:2px' : ''}"><span class="dn">${Number(x.date.slice(8))}</span><span class="st">${x.orderable ? (x.day_type === 'work' ? (we ? '出勤' : '') : `${esc(SHORT_DAY[x.day_type])}<br>注文可`) : esc(SHORT_DAY[x.day_type])}</span>${x.note ? `<span class="st muted" style="font-weight:400">${esc(x.note.slice(0, 6))}</span>` : ''}</div>`; }).join('')}</div>
+          <p class="small muted" style="margin-top:8px">何も書いていない日＝ふつうの出勤日（注文できる）。灰色＝休み。緑の「出勤」＝土日の出勤日。太枠＝個別に設定した日。日付をタップして変更できます。</p></div>`;
       $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
       $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
       $$('.day[data-date]', el).forEach((n) => n.onclick = () => edit(days.find((x) => x.date === n.dataset.date)));
@@ -564,14 +568,17 @@
   };
 
   P['/admin/settings'] = async (el) => {
+    // 時刻は「13:00」のような24時間の書き方で選ぶ（スマホによっては AM/PM の表示になるため）
+    const timeSel = (name, val) => { const [h, m] = String(val || '08:30').split(':'); const mins = [...new Set([...Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0')), m])].sort();
+      return `<div class="row tsel" style="gap:4px;flex-wrap:nowrap"><select class="input" data-p="h" aria-label="時">${Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map((x) => `<option ${x === h ? 'selected' : ''}>${x}</option>`).join('')}</select><b>:</b><select class="input" data-p="m" aria-label="分">${mins.map((x) => `<option ${x === m ? 'selected' : ''}>${x}</option>`).join('')}</select><input type="hidden" name="${name}" value="${esc(val)}"></div>`; };
     const render = async () => {
       App.M = await Store.master(true); const M = App.M; const S = M.settings;
       const mlist = (col, label, rows) => `<div class="card"><div class="row between"><h2 style="margin:0">${label}</h2><button class="btn sm pri" data-add="${col}">＋ 追加</button></div>
         <div class="list">${rows.map((x) => `<div class="it"><span class="grow" style="${x.active ? '' : 'opacity:.5'}">${esc(x.name)}${x.active ? '' : '（無効）'}</span><button class="btn sm" data-rn="${col}:${x.id}">名前変更</button><button class="btn sm" data-tg="${col}:${x.id}:${x.active ? 0 : 1}">${x.active ? '無効化' : '有効化'}</button></div>`).join('')}</div></div>`;
       el.innerHTML = `${head('設定')}
         <form class="card" id="sf"><h2>締切・発注書</h2><div class="grid md-g3">
-          <div><label class="f">日勤の締切（当日分の注文・変更・キャンセル）</label><input type="time" class="input" name="deadline" value="${esc(S.deadline)}" required></div>
-          <div><label class="f">夜勤の締切（当日分）</label><input type="time" class="input" name="night_deadline" value="${esc(S.night_deadline || '13:00')}" required></div>
+          <div><label class="f">日勤の締切（当日分の注文・変更・キャンセル）</label>${timeSel('deadline', S.deadline)}</div>
+          <div><label class="f">夜勤の締切（当日分）</label>${timeSel('night_deadline', S.night_deadline || '13:00')}</div>
           <div><label class="f">自社名（発注書）</label><input class="input" name="company_name" value="${esc(S.company_name || '')}"></div>
           <div><label class="f">お弁当業者名（発注書）</label><input class="input" name="vendor_name" value="${esc(S.vendor_name || '')}"></div>
           <div><label class="f">締切後の連絡先（社員に表示）</label><input class="input" name="contact" value="${esc(S.contact || '')}" placeholder="例：事務所（内線123）"></div>
@@ -586,6 +593,7 @@
           <button class="btn pri" id="bk">📦 Excelで保存</button></div>
           <p class="small muted">1年分は1回で注文の件数（約3万件）だけ読み取りを使います。無料枠は1日5万件なので、1年分の保存は1日1回までにしてください。</p></div>
 `;
+      $$('.tsel', el).forEach((w) => { const sync = () => { $('input[type=hidden]', w).value = `${$('[data-p=h]', w).value}:${$('[data-p=m]', w).value}`; }; $$('select', w).forEach((x) => x.onchange = sync); });
       $('#sf', el).onsubmit = async (e) => {
         e.preventDefault(); const f = e.target;
         await App.run(() => Store.saveSettings({ deadline: f.deadline.value, deadline_min: L.toMin(f.deadline.value), night_deadline: f.night_deadline.value, night_deadline_min: L.toMin(f.night_deadline.value), company_name: f.company_name.value, vendor_name: f.vendor_name.value, contact: f.contact.value.trim(), close_day: Number(f.close_day.value) }), '保存しました'); render();

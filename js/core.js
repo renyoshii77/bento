@@ -106,7 +106,7 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/24 11:00',
+  VERSION: '12/24 15:00',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   pushInfo() {
     const st = Store.pushState ? Store.pushState() : 'unsupported';
@@ -163,6 +163,7 @@ const App = {
     document.getElementById('app').innerHTML = `
       ${Store.mode === 'demo' ? '<div class="testbar">🧪 テストモード（本番に影響なし）<a href="./">やめる</a></div>' : ''}
       <header class="topbar"><div class="brand"><img src="icon-192.png" alt="" class="bi">お弁当発注</div>
+        <span class="tdate">${(() => { const d = L.jst().date; return `${Number(d.slice(5, 7))}月${Number(d.slice(8))}日（${'日月火水木金土'[new Date(d + 'T00:00:00').getDay()]}）`; })()}</span>
         <span class="who">${App.esc(u.name)}${admin ? '<span class="adm">管理者</span>' : ''}</span>
         <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen');App.diag()" title="メニュー">☰ メニュー</button>
       </header>

@@ -92,17 +92,15 @@
       const banners = [];
       let later = ''; try { later = localStorage.getItem('bento_push_later') || ''; } catch (_) {}
       if (Store.pushState && Store.pushState() === 'off' && later <= now.date) banners.push(`<div class="card" id="pushCard" style="margin:0"><b>🔔 受け取り忘れを通知で知らせます</b><p class="small muted" style="margin:4px 0 10px">お弁当を頼んだ日に、12:25ごろと16:00ごろの時点で「受け取りました」を押していなければ通知が届きます。</p><div class="row"><button class="btn pri" id="pushOn">通知をオンにする</button><button class="btn" id="pushLater">今はしない</button></div></div>`);
-      if (t && !t.pickup_at && now.time >= '12:00') banners.push('<div class="alert">お弁当を受け取ったら「受け取りました」を押してください。</div>');
       const nextO = next ? act.find((o) => o.date === next) : null;
       const contact = esc(App.M.settings.contact || '事務所');
       const todayBody = t ? `<div class="tname" style="margin:10px 0 2px">${esc(App.type(t.type_id).name)} ${sTag(t)}</div><div class="muted small" style="margin-bottom:10px">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</div>
-          ${t.pickup_at ? `<div class="alert info">✔ ${esc(t.pickup_at.slice(11, 16))} に受け取りました</div><button class="btn sm" id="unpk" style="margin-top:8px">間違えて押した時は取り消す</button>` : '<button class="btn pri big" id="pk">✅ 受け取りました</button>'}`
+          ${t.pickup_at ? `<div class="pkdone sm"><div class="pkbig">✔ ${esc(t.pickup_at.slice(11, 16))} 受け取り済み</div></div><button class="btn sm" id="unpk" style="margin-top:8px">間違えて押した時は取り消す</button>` : '<button class="btn pri big" id="pk">✅ 受け取りました</button>' + (now.time >= '12:00' ? '<p class="pkhint">お弁当を受け取ったら、このボタンを押してください。</p>' : '')}`
         : !today.orderable ? '<p class="muted" style="margin:10px 0 0">今日はお休みです。</p>'
         : passed ? `<p style="margin:10px 0 0">今日の分は注文していません（${L.shiftLabel(myShift)}は${esc(L.dlText(S0, myShift))}で締切）。</p><p class="small muted" style="margin:4px 0 0">どうしても必要な場合は <b>${contact}</b> に連絡してください。</p>`
         : `<p style="margin:10px 0">今日の分はまだ注文していません。締切は 日勤 <b>${esc(L.dlText(S0, 'day'))}</b>・夜勤 <b>${esc(L.dlText(S0, 'night'))}</b> です。</p><a class="btn pri big" href="#/order?quick=today">今日の分を注文する</a>`;
       window.__mark && __mark('ホーム表示');
       el.innerHTML = `<h1>こんにちは、${esc(App.me.name)}さん</h1>${isAdmin ? `<div id="calWarn">${calWarn}</div><div id="phoneBox"></div>` : ''}
-        <div class="stack">${banners.join('')}</div>
         <div class="card today-big" style="margin-top:14px;${t ? App.tcStyle(t.type_id) : ''}">
           <div class="row between"><h2 style="margin:0">今日 ${md(now.date)}</h2><span class="chip ${today.orderable ? 'none' : 'hol'}">${esc(today.label)}</span></div>
           ${todayBody}
@@ -110,6 +108,7 @@
         ${next ? `<div class="card"><h2 style="margin:0 0 10px">次の出勤日 ${md(next)}</h2>
           ${nextO ? `<div class="row"><span class="tdot" style="background:${App.typeColor(nextO.type_id).c};width:16px;height:16px"></span><b style="font-size:1.15rem">${esc(App.type(nextO.type_id).name)}</b>${sTag(nextO)}<span class="muted small">${esc(App.site(nextO.site_id))}・${yen(nextO.price)}</span></div><p class="small muted" style="margin:6px 0 0">変更・キャンセルは「注文」から（${esc(App.M.settings.deadline)}まで）</p>`
             : `<a class="btn pri big" href="#/order?quick=${next}">${md(next)} の分を注文する</a>`}</div>` : ''}
+        ${banners.length ? `<div class="stack" style="margin-bottom:14px">${banners.join('')}</div>` : ''}
         <div class="card"><div class="row between"><h2 style="margin:0">今後の注文</h2><a href="#/order" class="small">カレンダーで注文 ›</a></div>
           <div class="list">${upcoming.filter((o) => o.date !== next).length ? upcoming.filter((o) => o.date !== next).map((o) => `<div class="it"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b class="nowrap">${md(o.date)}</b><span class="grow one">${esc(App.type(o.type_id).name)}${L.shiftOf(o) === 'night' ? '<span class="muted small">・夜勤</span>' : ''}${o.site_id !== App.me.site_id ? `<span class="muted small">・${esc(App.site(o.site_id))}</span>` : ''}</span><span class="nowrap">${yen(o.price)}</span></div>`).join('') : '<p class="muted">ほかの予定はありません</p>'}</div></div>`;
       const po = $('#pushOn', el); if (po) po.onclick = () => App.run(() => Store.pushOn(), '通知をオンにしました').then(() => App.render()).catch(() => {});
@@ -324,7 +323,7 @@
       const t = orders.find((o) => o.date === now.date && o.status === 'active');
       el.innerHTML = `<h1>受け取り確認</h1><div class="card center" style="padding:28px 16px"><p class="muted">${md(now.date)}</p>
         ${!t ? '<p style="font-size:1.1rem">本日のお弁当の注文はありません。</p>'
-          : t.pickup_at ? `<div class="success" style="padding:8px"><div class="mark" style="background:var(--pick)">✔</div><h2>受け取り済みです</h2><p>${esc(App.type(t.type_id).name)}<br><span class="muted">${esc(t.pickup_at.slice(11, 16))} にチェックしました</span></p><button class="btn" id="unpk" style="margin-top:12px">間違えて押した時は取り消す</button></div>`
+          : t.pickup_at ? `<div class="pkdone"><div class="pkbig">✔ ${esc(t.pickup_at.slice(11, 16))} 受け取り済み</div><p style="margin:10px 0 0">${esc(App.type(t.type_id).name)}・${esc(App.site(t.site_id))}</p></div><button class="btn sm" id="unpk" style="margin-top:16px">間違えて押した時は取り消す</button>`
           : `<div style="font-size:1.4rem;font-weight:700;color:${App.typeColor(t.type_id).d}">${esc(App.type(t.type_id).name)}</div><p class="muted">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</p>
              <button class="btn pri big" id="pk" style="min-height:84px;font-size:1.3rem">✅ 受け取りました</button><p class="small muted" style="margin-top:10px">お弁当を受け取ったら押してください。</p>`}</div>`;
       const upk = $('#unpk', el); if (upk) upk.onclick = async () => { if (await App.confirm('受け取りの取り消し', '受け取りチェックを取り消します。', '取り消す', true)) App.run(() => L.unpickup(App.me, t), '受け取りを取り消しました').catch(() => {}); };
@@ -353,12 +352,12 @@
             <div class="stat pri"><div class="k">確定済みの利用金額</div><div class="v">${yen(conf.reduce((s, o) => s + o.price, 0))}</div><div class="small" style="opacity:.85">${conf.length}件（締切済み）</div></div>
             <div class="stat"><div class="k">今後の注文予定金額</div><div class="v">${yen(plan.reduce((s, o) => s + o.price, 0))}</div><div class="small muted">${plan.length}件（締切前・変更可）</div></div>
             <div class="stat"><div class="k">注文回数</div><div class="v">${act.length}<small>回</small></div></div>
-            <div class="stat"><div class="k">受け取り済み／未受け取り</div><div class="v">${conf.filter((o) => o.pickup_at).length}<small>件</small> / ${conf.filter((o) => !o.pickup_at && o.date < now.date).length}<small>件</small></div></div>
+            <div class="stat"><div class="k">受け取り 済／未</div><div class="v">${conf.filter((o) => o.pickup_at).length}<small>件</small> / ${conf.filter((o) => !o.pickup_at && o.date < now.date).length}<small>件</small></div></div>
           </div>
           <h3 style="margin-top:16px">種類別の注文回数</h3>
           ${App.M.types.map((t) => { const n = act.filter((o) => o.type_id === t.id).length; return `<div class="row" style="margin:6px 0"><span style="width:100px">${esc(t.name)}</span><div class="bar grow"><i style="width:${act.length ? (n / act.length) * 100 : 0}%;background:${App.typeColor(t.id).c}"></i></div><b style="width:40px" class="right">${n}回</b></div>`; }).join('')}
         </div>
-        <div class="card"><h2>月別の利用実績<span class="small muted">（${Number(cdUser()) ? `${cdUser()}日締め` : '月末締め'}）</span></h2>${monthly.length ? `<div class="bars">${monthly.map((m) => `<div title="${m.ym} ${yen(m.amount)}"><span>${(m.amount / 1000).toFixed(1)}k</span><i style="height:${(m.amount / max) * 85}%"></i><span>${Number(m.ym.slice(5))}月</span></div>`).join('')}</div>` : '<p class="muted">実績はまだありません</p>'}</div>
+        <div class="card"><h2>月別の利用実績<span class="small muted">（${Number(cdUser()) ? `${cdUser()}日締め` : '月末締め'}）</span></h2>${monthly.length >= 2 ? `<div class="bars">${monthly.map((m) => `<div title="${m.ym} ${yen(m.amount)}"><span class="bv">${monthly.length <= 6 ? `${m.amount.toLocaleString()}<small>円</small>` : `${(m.amount / 1000).toFixed(1)}<small>千円</small>`}</span><i style="height:${(m.amount / max) * 85}%"></i><span>${Number(m.ym.slice(5))}月</span></div>`).join('')}</div>` : monthly.length ? `<div class="monthone">${monthly.map((m) => `<div><span>${Number(m.ym.slice(5))}月分</span><b>${yen(m.amount)}</b></div>`).join('')}<p class="small muted" style="margin:6px 0 0">2か月分以上たまると、グラフで見られます。</p></div>` : '<p class="muted">実績はまだありません</p>'}</div>
         <div class="card"><div class="row between"><h2 style="margin:0">キャンセル履歴</h2>${cancels.length ? `<button class="btn sm" id="hideAllC">🗑 全部消す</button>` : ''}</div><div class="list">${cancels.length ? cancels.map((c) => `<div class="it"><b class="nowrap">${md(c.date)}</b><span class="grow">${esc(App.type(c.type_id).name)}<br><span class="small muted">${esc(c.cancelled_at || '')}${c.cancel_reason ? '・' + esc(c.cancel_reason) : ''}</span></span><button class="btn sm" data-hide="${esc(c.id)}" style="white-space:nowrap">🗑 消す</button></div>`).join('') : '<p class="muted">キャンセル履歴はありません</p>'}</div></div>
         <div class="card" id="pushBox"><h2>🔔 受け取り忘れの通知</h2>${App.pushInfo()}</div>
         <div class="card"><div class="row"><a class="btn" href="#/history">注文履歴</a><a class="btn" href="#/profile">部署・届け先の変更</a><a class="btn" href="#/password">パスワード変更</a><button class="btn danger" onclick="App.logout()">ログアウト</button></div></div>`;

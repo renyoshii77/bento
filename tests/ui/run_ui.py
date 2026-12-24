@@ -231,6 +231,51 @@ with sync_playwright() as p:
         rec('読み込みが長い時は「電波が弱いようです」と「もう一度読み込む」が出て、押すと読み直す', note and back, dict(note=note, back=back))
         rec('ここまでエラーなし（電波）', not errs, '; '.join(errs[:2])); pg.close()
     section('電波', s_net)
+    # 12. 見た目の改善：従業員は「編集・その他」だけ／カレンダーは特別な日だけ／締切は24時間で選ぶ／受け取り後の大きな表示／PCの上に日付
+    def s_visual():
+        pg, errs = start(b, 'tA')
+        go(pg, '/admin/employees', 1000)
+        row_btns = pg.evaluate("()=>[...document.querySelectorAll('#main [data-pw],#main [data-off],#main [data-on],#main [data-rm]')].filter(x=>x.offsetParent).length")
+        eds = pg.locator('#main [data-ed]:visible')
+        target = pg.evaluate("()=>{ const b=[...document.querySelectorAll('#main [data-ed]')].find(x=>x.offsetParent && x.dataset.ed!==App.me.emp); return b? b.dataset.ed : null }")
+        pg.click(f'#main [data-ed="{target}"]:visible'); pg.wait_for_timeout(500)
+        inmodal = pg.evaluate("()=>[...document.querySelectorAll('.modal [data-x]')].map(x=>x.textContent)")
+        rec('従業員一覧のボタンは「編集・その他」だけ、パスワード再登録・無効化は編集画面の中', row_btns == 0 and eds.count() > 0 and 'パスワード再登録' in inmodal and ('無効化' in inmodal or '有効化' in inmodal), dict(row=row_btns, modal=inmodal))
+        pg.click('.modal [data-x="pw"]'); pg.wait_for_timeout(400)
+        conf = pg.locator('.modal').last.inner_text()
+        rec('編集画面の「パスワード再登録」を押すと、確認が出る（すぐには消さない）', 'パスワード再登録' in conf and '使えなくします' in conf, conf[:40])
+        close_modals(pg)
+        # カレンダー：平日の普通の日は空白、休みと土日の出勤だけ書く
+        go(pg, '/admin/calendar', 1000)
+        cal = pg.evaluate("""()=>{ const r={weekdayWork:0,written:0,hol:0}; document.querySelectorAll('.cal .day[data-date]').forEach(d=>{ const w=new Date(d.dataset.date+'T00:00:00').getDay(); const st=d.querySelector('.st').textContent.trim(); if(!d.classList.contains('hol') && w>0 && w<6 && st==='') r.weekdayWork++; if(!d.classList.contains('hol') && w>0 && w<6 && st==='出勤') r.written++; if(d.classList.contains('hol') && st) r.hol++; }); return r }""")
+        rec('会社カレンダー：平日のふつうの出勤日は何も書かず、休みの日には書いてある', cal['weekdayWork'] > 0 and cal['written'] == 0 and cal['hol'] > 0, cal)
+        # 設定：時刻を24時間で選んで保存
+        go(pg, '/admin/settings', 1000)
+        hours = pg.evaluate("()=>[...document.querySelectorAll('.tsel')[0].querySelectorAll('[data-p=h] option')].map(o=>o.value)")
+        pg.locator('.tsel').nth(0).locator('[data-p=h]').select_option('09'); pg.locator('.tsel').nth(0).locator('[data-p=m]').select_option('45')
+        pg.click('#sf button.pri'); pg.wait_for_timeout(900)
+        saved = pg.evaluate("async()=>{ const M=await Store.master(true); return [M.settings.deadline, M.settings.deadline_min] }")
+        rec('設定：締切の時刻は 00〜23 の24時間で選べて、09:45 が保存される', len(hours) == 24 and hours[13] == '13' and saved == ['09:45', 585], dict(n=len(hours), saved=saved))
+        pg.evaluate("async()=>{ await Store.saveSettings({deadline:'08:30',deadline_min:510}); await Store.master(true); }")
+        pg.close()
+        # PC：上の帯に今日の日付。スマホでは出さない
+        pg2, errs2 = start(b, 'tA', (1366, 768))
+        dt = pg2.locator('.topbar .tdate'); today = pg2.evaluate("()=>{ const d=L.jst().date; return Number(d.slice(5,7))+'月'+Number(d.slice(8))+'日' }")
+        rec('PCの上の帯に今日の日付が出る', dt.is_visible() and today in dt.inner_text(), dt.inner_text())
+        pg2.close()
+        pg3, errs3 = start(b, 'tU')
+        rec('スマホでは上の帯の日付は出さない（名前が切れないように）', not pg3.locator('.topbar .tdate').is_visible())
+        # 受け取り後：大きな「✔ HH:MM 受け取り済み」
+        pg3.evaluate("""async()=>{ const me=App.me; const d=L.jst().date; let o=(await Store.ordersRange(d,d)).find(x=>x.emp===me.emp && x.status==='active');
+          if(!o){ await L.placeOrders(me,{emp:me.emp,site_id:'1',items:[{date:d,type_id:'1'}],adminOverride:true,who:{name:me.name,dept_id:me.dept_id||'1'}}); o=(await Store.ordersRange(d,d)).find(x=>x.emp===me.emp && x.status==='active'); }
+          if(o.pickup_at) await Store.updateOrder(o.id,{pickup_at:null,pickup_by:null}); }""")
+        go(pg3, '/pickup', 1000)
+        pg3.click('#pk'); pg3.wait_for_timeout(1000)
+        big = pg3.locator('.pkdone .pkbig')
+        import re as _re
+        rec('受け取りを押すと、大きく「✔ 時刻 受け取り済み」と出る', big.count() == 1 and bool(_re.match(r'^✔ \d\d:\d\d 受け取り済み$', big.inner_text().strip())), big.inner_text() if big.count() else '')
+        rec('ここまでエラーなし（見た目の改善）', not (errs + errs2 + errs3), '; '.join((errs + errs2 + errs3)[:2])); pg3.close()
+    section('見た目の改善', s_visual)
     b.close()
 
 bad = [r for r in R if not r[1]]
