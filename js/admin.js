@@ -82,7 +82,7 @@
     const f = { date: query.date || L.jst().date, shift: query.shift || '', site: query.site || '', dept: '', type: '', q: '', unpicked: query.unpicked || '', showcx: '' };
     let em = new Map(); let emP = null; let orders = []; let unsub = null;
     el.innerHTML = `${head('日別注文者一覧', '<button class="btn pri sm" id="addO">＋ 注文を追加</button>')}
-      <div class="alert info small" style="margin-bottom:12px">締切後に事務所へ連絡があった注文は「＋ 注文を追加」で入れてください。取消は各行の「取消」から。業者に伝える数と月の集計にそのまま反映されます。</div>
+      <details class="alert info small hintd" style="margin-bottom:12px"><summary>締切後の追加・取消のしかた</summary>追加は「＋ 注文を追加」、取消は各行の「取消」から。ここで追加・取消した分は、業者に伝える数と月の集計にそのまま入ります。</details>
       <div class="card"><div class="grid md-g3">
         <div><label class="f">日付</label><input type="date" class="input" id="f_date" value="${f.date}"></div></div>
         <details class="fmore" id="fmore" ${f.shift || f.site || window.innerWidth >= 900 ? 'open' : ''}><summary>もっと絞り込む<span id="fcount" class="chip pick" style="margin-left:6px;${f.shift || f.site ? '' : 'display:none'}"></span></summary><div class="grid md-g3" style="margin-top:8px">
@@ -320,8 +320,7 @@
         <p class="small muted" style="margin:8px 0 0"><b>${rows.length}人</b>（うちパスワード未登録 ${rows.filter((e) => e.pending).length}人）</p>
         <div class="list mlist">${rows.map((e) => `<div class="it" style="${e.active ? '' : 'opacity:.55'};flex-wrap:wrap"><div class="grow" style="min-width:0"><div class="one"><b>${esc(e.name)}</b> <span class="muted small">${esc(e.id)}</span></div>${(e.role === 'admin' || e.menu_editor || pushSet.has(e.id)) ? `<div class="echips" style="display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 2px">${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : ''}${e.menu_editor ? '<span class="chip none">メニュー担当</span>' : ''}${pushSet.has(e.id) ? '<span class="chip pick" title="受け取り忘れの通知がオン">🔔 通知オン</span>' : ''}</div>` : ''}
           <div class="small muted one">${esc(App.dept(e.dept_id) || '部署未設定')}・${esc(App.site(e.site_id))}${e.alias ? `・${esc(e.alias)}` : ''}</div></div>
-          <div style="flex:none">${e.active ? (e.pending ? '<span class="chip none">未登録</span>' : '<span class="chip ok">登録済</span>') : '<span class="chip hol">無効</span>'}</div>
-          <div class="row" style="width:100%;gap:6px;margin-top:6px"><button class="btn sm" data-ed="${esc(e.id)}">編集・その他</button></div></div>`).join('') || '<p class="muted">該当する人はいません</p>'}</div>
+          <div class="eside">${e.active ? (e.pending ? '<span class="chip none">未登録</span>' : '<span class="chip ok">登録済</span>') : '<span class="chip hol">無効</span>'}<button class="btn sm" data-ed="${esc(e.id)}">編集・その他</button></div></div>`).join('') || '<p class="muted">該当する人はいません</p>'}</div>
         <div class="tablewrap mtable" style="margin-top:10px"><table class="t"><thead><tr><th>社員番号</th><th>氏名</th><th>部署</th><th>いつもの届け先</th><th>権限</th><th>状態</th><th>操作</th></tr></thead><tbody>
         ${rows.map((e) => `<tr style="${e.active ? '' : 'opacity:.55'}"><td>${esc(e.id)}</td><td class="nowrap">${esc(e.name)}${e.alias ? `<div class="small muted">${esc(e.alias)}</div>` : ''}</td><td>${esc(App.dept(e.dept_id))}</td><td>${esc(App.site(e.site_id))}</td>
           <td>${e.role === 'admin' ? '<span class="chip warn">管理者</span>' : '一般'}${e.menu_editor ? ' <span class="chip none">メニュー担当</span>' : ''}${pushSet.has(e.id) ? ' <span class="chip pick" title="受け取り忘れの通知がオン">🔔 通知オン</span>' : ''}</td><td>${e.active ? (e.pending ? '<span class="chip none">パスワード未登録</span>' : '<span class="chip ok">有効</span>') : '<span class="chip hol">無効</span>'}</td>

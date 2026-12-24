@@ -356,3 +356,20 @@ details.site{border:0;background:#f6f9f7;box-shadow:inset 0 0 0 1px #e6ece9;bord
 /* PCでは上の帯に今日の日付（スマホは幅がないので出さない） */
 .topbar .tdate{display:none;font-size:.9rem;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.16);border-radius:999px;padding:3px 12px}
 @media (min-width:900px){.topbar .tdate{display:inline-block}}
+
+/* 従業員の一覧（スマホ）：状態と「編集・その他」を右に縦に並べて、1人分を短く */
+.eside{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+/* 管理者ホームのカレンダーの知らせ：小さい1行 */
+.calwarn{display:flex;align-items:center;gap:6px;margin-top:10px;padding:8px 12px;border-radius:10px;background:#fff6e0;color:#7a4b00;font-size:.85rem;text-decoration:none;border:1px solid #f0d9a0}
+.calwarn b{margin-left:auto;white-space:nowrap;color:#7a4b00}
+/* 日別注文者一覧の説明：1行、タップで続き */
+.hintd summary{cursor:pointer;font-weight:600}
+.hintd[open] summary{margin-bottom:4px}
+/* 下に出る知らせは横に広く、なるべく1行 */
+#toast div{min-width:min(320px,88vw);text-align:center}
+
+/* 受け取り確認：どのお弁当を取るかを大きく */
+.pkwhat{background:var(--cl);border:2px solid var(--c);border-radius:14px;padding:16px 12px}
+.pkwhat .pkk{font-size:.82rem;color:var(--cd);font-weight:700}
+.pkwhat .pkt{font-size:2rem;font-weight:800;color:var(--cd);line-height:1.25;margin:4px 0}
+.pkwhat .pks{font-size:1.15rem;font-weight:700}
