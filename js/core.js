@@ -99,14 +99,17 @@ const App = {
   },
 
   // ---------- 画面遷移 ----------
-  NAV: [['/home', '🏠', 'ホーム'], ['/order', '🍱', 'お弁当注文'], ['/menu', '📋', 'メニュー表'], ['/history', '🕘', '注文履歴'], ['/pickup', '✅', '受け取り確認'], ['/mypage', '👤', 'マイページ']],
-  BOTTOM: [['/home', '🏠', 'ホーム'], ['/order', '🍱', '注文'], ['/menu', '📋', 'メニュー表'], ['/mypage', '👤', 'マイページ']],
-  ADMIN_NAV: [['/admin', '📊', 'ダッシュボード'], ['/admin/daily', '👥', '日別注文者一覧'], ['/admin/sheet', '📄', '発注書'], ['/admin/monthly', '🧮', '月別集計（給与）'],
-    ['/admin/employees', '🪪', '従業員'], ['/admin/depts', '🏢', '部署・届け先'], ['/admin/calendar', '📅', '会社カレンダー'], ['/admin/menus', '🖼️', 'メニュー表登録'], ['/admin/settings', '⚙️', '設定']],
+  // 線のアイコン（絵文字は機種で絵が変わるので、メニューはこれに揃える）
+  ICONS: { home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>', bento: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 12h18M12 12v7"/>', menu: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', chart: '<path d="M3 21h18M6 17v-6M11 17V5M16 17v-9M21 17v-3"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.5 2.3 3.5 5.2"/>', file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/>', calc: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h1M12 12h1M16 12h0M8 16h1M12 16h1M16 16h0"/>', idcard: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.5 1.8-2.3 3.2-2.3s2.6.8 3.2 2.3M15 10h3M15 13.5h3"/>', building: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"/>', calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-10 9"/>', sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>', key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>', logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>' },
+  icon(n) { return `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${App.ICONS[n] || ''}</svg>`; },
+  NAV: [['/home', 'home', 'ホーム'], ['/order', 'bento', 'お弁当注文'], ['/menu', 'menu', 'メニュー表'], ['/history', 'clock', '注文履歴'], ['/pickup', 'check', '受け取り確認'], ['/mypage', 'user', 'マイページ']],
+  BOTTOM: [['/home', 'home', 'ホーム'], ['/order', 'bento', '注文'], ['/menu', 'menu', 'メニュー表'], ['/mypage', 'user', 'マイページ']],
+  ADMIN_NAV: [['/admin', 'chart', 'ダッシュボード'], ['/admin/daily', 'people', '日別注文者一覧'], ['/admin/sheet', 'file', '発注書'], ['/admin/monthly', 'calc', '月別集計（給与）'],
+    ['/admin/employees', 'idcard', '従業員'], ['/admin/depts', 'building', '部署・届け先'], ['/admin/calendar', 'calendar', '会社カレンダー'], ['/admin/menus', 'image', 'メニュー表登録'], ['/admin/settings', 'sliders', '設定']],
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/24 21:00',
+  VERSION: '12/24 22:00',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   pushInfo() {
     const st = Store.pushState ? Store.pushState() : 'unsupported';
@@ -158,7 +161,7 @@ const App = {
 
   layout() {
     const u = App.me; const admin = u.role === 'admin'; const { path } = App.route();
-    const link = ([p, ic, label]) => `<a href="#${p}" class="${path === p ? 'on' : ''}"><span class="ic">${ic}</span><span>${label}</span></a>`;
+    const link = ([p, ic, label]) => `<a href="#${p}" class="${path === p ? 'on' : ''}"><span class="ic">${App.icon(ic)}</span><span>${label}</span></a>`;
     const oldSide = document.querySelector('#app .side'); if (oldSide) App._sideTop = oldSide.scrollTop; // 左メニューのスクロール位置を覚えておく
     document.getElementById('app').innerHTML = `
       ${Store.mode === 'demo' ? '<div class="testbar">🧪 テストモード（本番に影響なし）<a href="./">やめる</a></div>' : ''}
@@ -168,11 +171,11 @@ const App = {
         <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen');App.diag()" title="メニュー">☰ メニュー</button>
       </header>
       <div class="shell">
-        <nav class="side">${App.NAV.map(link).join('')}${admin ? `<div class="sec">管理メニュー</div>${App.ADMIN_NAV.map(link).join('')}` : u.menu_editor ? `<div class="sec">担当</div>${link(['/admin/menus', '🖼️', 'メニュー表登録'])}` : ''}
-          <div class="sec">アカウント</div>${Store.mode === 'demo' ? '<a href="./"><span class="ic">🚪</span>テストモードをやめる</a>' : ''}<a href="#/password"><span class="ic">🔑</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">🚪</span>ログアウト</a><div class="small muted" id="diag" style="padding:10px 14px;line-height:1.5"></div></nav>
+        <nav class="side">${App.NAV.map(link).join('')}${admin ? `<div class="sec">管理メニュー</div>${App.ADMIN_NAV.map(link).join('')}` : u.menu_editor ? `<div class="sec">担当</div>${link(['/admin/menus', 'image', 'メニュー表登録'])}` : ''}
+          <div class="sec">アカウント</div>${Store.mode === 'demo' ? `<a href="./"><span class="ic">${App.icon('logout')}</span>テストモードをやめる</a>` : ''}<a href="#/password"><span class="ic">${App.icon('key')}</span>パスワード変更</a><a href="#" onclick="App.logout();return false"><span class="ic">${App.icon('logout')}</span>ログアウト</a><div class="small muted" id="diag" style="padding:10px 14px;line-height:1.5"></div></nav>
         <main id="main"></main>
       </div>
-      <nav class="bottomnav">${App.BOTTOM.map(([p, ic, l]) => `<a href="#${p}" class="${(({ '/history': '/mypage', '/profile': '/mypage', '/password': '/mypage', '/pickup': '/home' })[path] || path) === p ? 'on' : ''}"><span class="ic">${ic}</span>${l.replace('お弁当', '').replace('受け取り確認', '受け取り')}</a>`).join('')}</nav>`;
+      <nav class="bottomnav">${App.BOTTOM.map(([p, ic, l]) => `<a href="#${p}" class="${(({ '/history': '/mypage', '/profile': '/mypage', '/password': '/mypage', '/pickup': '/home' })[path] || path) === p ? 'on' : ''}"><span class="ic">${App.icon(ic)}</span>${l.replace('お弁当', '').replace('受け取り確認', '受け取り')}</a>`).join('')}</nav>`;
     const side = document.querySelector('#app .side'); if (side && App._sideTop) side.scrollTop = App._sideTop; // 選んだあとも同じ位置のまま
   },
   async render() {
