@@ -65,8 +65,8 @@
       el.innerHTML = `${head('管理ダッシュボード', '<span class="live">リアルタイム更新</span>')}
         <div class="card"><div class="row"><button class="btn sm" id="pv">‹</button><input type="date" class="input" id="dt" value="${date}" style="width:auto;min-height:42px"><button class="btn sm" id="nx">›</button><button class="btn sm" id="td">今日</button>
           <a class="btn sm" href="#/admin/sheet?date=${date}">発注書</a></div></div>
-        ${phoneCard(orders, date)}
-        ${shiftCard('day')}${shiftCard('night')}`;
+        <a class="calwarn" href="#/home" style="background:#eef3f1;color:#2c4038;border-color:#d6e2dc">業者に伝える数はホームに出ています <b style="color:inherit">ホームへ ›</b></a>
+        <div style="margin-top:14px"></div>${shiftCard('day')}${shiftCard('night')}`;
       $('#pv', el).onclick = () => go(L.addDays(date, -1)); $('#nx', el).onclick = () => go(L.addDays(date, 1));
       $('#td', el).onclick = () => go(L.jst().date); $('#dt', el).onchange = (e) => go(e.target.value);
       bindCopy(el);
@@ -92,7 +92,7 @@
         <div><label class="f">種類</label><select class="input" id="f_type"><option value="">すべて</option>${App.M.types.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>
         <div><label class="f">氏名・社員番号で検索</label><input class="input" id="f_q" placeholder="例：山田"></div></div></details>
         <div class="row" style="margin-top:8px"><label class="check"><input type="checkbox" id="f_unpicked" ${f.unpicked ? 'checked' : ''}> 未受け取り者のみ</label><label class="check"><input type="checkbox" id="f_showcx"> キャンセルした人も出す</label><span class="grow"></span><button class="btn sm" id="xc">CSV出力</button><button class="btn sm" id="xx">Excel出力</button></div></div>
-      <div class="card"><div id="sum" class="small muted" style="margin-bottom:8px"></div><div class="tablewrap" id="tbl"></div></div>`;
+      <div class="card"><div id="sum" class="small muted" style="margin-bottom:8px"></div><div id="tbl"></div></div>`;
     const rows = () => {
       const n = (s) => String(s || '').replace(/[\s　]/g, '');
       return orders.map((o) => ({ ...o, e: personOf(em, o) }))
@@ -103,12 +103,21 @@
       const r = rows(); const actv = r.filter((o) => o.status === 'active');
       const hid = f.showcx ? 0 : orders.filter((o) => o.status !== 'active').length;
       $('#sum', el).textContent = `${hid ? `キャンセル ${hid}件は非表示・` : ''}${r.length}件（注文 ${actv.length} / 受け取り済み ${actv.filter((o) => o.pickup_at).length} / 未受け取り ${actv.filter((o) => !o.pickup_at).length} / 合計 ${yen(actv.reduce((s, o) => s + o.price, 0))}）`;
-      $('#tbl', el).innerHTML = `<table class="t"><thead><tr><th>勤務</th><th>社員番号</th><th>氏名</th><th>部署</th><th>届け先</th><th>注文内容</th><th class="n">金額</th><th>注文日時</th><th>状態</th><th>受け取り</th><th>操作</th></tr></thead><tbody>
+      const shiftChip = (o) => (L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '<span class="chip none">☀️ 日勤</span>');
+      const btns = (o) => `${o.status === 'active' ? `${o.pickup_at ? `<button class="btn sm" data-a="unpick" data-id="${o.id}">チェック取消</button>` : `<button class="btn sm" data-a="pick" data-id="${o.id}">代理チェック</button>`}<button class="btn sm" data-a="edit" data-id="${o.id}">変更</button><button class="btn sm danger" data-a="cancel" data-id="${o.id}">取消</button>` : ''}<button class="btn sm" data-a="log" data-id="${o.id}">履歴</button>`;
+      // スマホは1人1枚のカード（表は横にずらさないと見えないため）
+      const cards = `<div class="list mlist dcards">${r.map((o) => `<div class="dcard" style="${o.status === 'active' ? '' : 'opacity:.6'}">
+        <div class="row between" style="gap:6px;flex-wrap:nowrap"><div class="one" style="min-width:0"><b>${esc(o.e.name)}</b> <span class="small muted">${esc(o.emp)}</span></div>
+          <div style="flex:none">${o.status !== 'active' ? '<span class="chip cancel">✕ 取消</span>' : o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未受け取り</span>'}</div></div>
+        <div class="dmeta"><span class="nowrap"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span><b>${esc(App.type(o.type_id).name)}</b> ${yen(o.price)}</span><span class="nowrap">${esc(App.site(o.site_id))}</span>${shiftChip(o)}</div>
+        <div class="row between" style="gap:6px;flex-wrap:nowrap"><div class="small muted one" style="min-width:0">${esc(App.dept(o.e.dept_id) || '部署未設定')}・注文 ${esc(L.orderedAt(o).slice(5, 16))}${o.cancel_reason ? `・理由：${esc(o.cancel_reason)}` : ''}</div><button class="linkbtn" data-a="log" data-id="${o.id}">履歴</button></div>
+        ${o.status === 'active' ? `<div class="row" style="gap:6px;margin-top:8px">${btns(o).replace(/<button class="btn sm" data-a="log"[^>]*>履歴<\/button>/, '')}</div>` : ''}</div>`).join('') || '<p class="muted center">該当する注文はありません</p>'}</div>`;
+      $('#tbl', el).innerHTML = cards + `<div class="tablewrap mtable"><table class="t"><thead><tr><th>勤務</th><th>社員番号</th><th>氏名</th><th>部署</th><th>届け先</th><th>注文内容</th><th class="n">金額</th><th>注文日時</th><th>状態</th><th>受け取り</th><th>操作</th></tr></thead><tbody>
         ${r.map((o) => `<tr><td>${L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '<span class="chip none">☀️ 日勤</span>'}</td><td>${esc(o.emp)}</td><td class="nowrap">${esc(o.e.name)}</td><td>${esc(App.dept(o.e.dept_id))}</td><td>${esc(App.site(o.site_id))}</td>
           <td class="nowrap"><span class="tdot" style="background:${App.typeColor(o.type_id).c}"></span>${esc(App.type(o.type_id).name)}</td><td class="n">${yen(o.price)}</td><td class="small nowrap">${esc(L.orderedAt(o).slice(5, 16))}</td>
           <td>${o.status === 'active' ? '<span class="chip ok">● 注文済み</span>' : `<span class="chip cancel">✕ 取消</span>${o.cancel_reason ? `<div class="small muted">${esc(o.cancel_reason)}</div>` : ''}`}</td>
           <td class="nowrap">${o.status !== 'active' ? '-' : o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未</span>'}</td>
-          <td class="nowrap">${o.status === 'active' ? `${o.pickup_at ? `<button class="btn sm" data-a="unpick" data-id="${o.id}">チェック取消</button>` : `<button class="btn sm" data-a="pick" data-id="${o.id}">代理チェック</button>`}<button class="btn sm" data-a="edit" data-id="${o.id}">変更</button><button class="btn sm danger" data-a="cancel" data-id="${o.id}">取消</button>` : ''}<button class="btn sm" data-a="log" data-id="${o.id}">履歴</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted center">該当する注文はありません</td></tr>'}</tbody></table>`;
+          <td class="nowrap">${o.status === 'active' ? `${o.pickup_at ? `<button class="btn sm" data-a="unpick" data-id="${o.id}">チェック取消</button>` : `<button class="btn sm" data-a="pick" data-id="${o.id}">代理チェック</button>`}<button class="btn sm" data-a="edit" data-id="${o.id}">変更</button><button class="btn sm danger" data-a="cancel" data-id="${o.id}">取消</button>` : ''}<button class="btn sm" data-a="log" data-id="${o.id}">履歴</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted center">該当する注文はありません</td></tr>'}</tbody></table></div>`;
       $$('[data-a]', el).forEach((b) => b.onclick = () => act(b.dataset.a, r.find((o) => o.id === b.dataset.id)));
     };
     const act = async (a, o) => {
@@ -289,7 +298,7 @@
             <div style="text-align:right;flex:none"><b class="amtb">${yen(r.amount)}</b><div class="small muted">${r.total}回</div></div></div>`).join('') : '<p class="muted">データがありません</p>'}</div>
           <div class="tablewrap mtable"><table class="t"><thead><tr>${H.map((h, i) => `<th class="${i >= lead.length ? 'n' : ''}${i === lead.length ? ' amt' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
           ${R.map((r) => `<tr>${r.map((v, i) => i === lead.length ? `<td class="n amt">${yen(v)}</td>` : `<td class="${i >= lead.length ? 'n' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${H.length}" class="muted center">データがありません</td></tr>`}</tbody></table></div>
-          <p class="small muted">${end >= today ? `<b>集計中</b>（締め日 ${md(end)} まで変わります）。` : '<b>締め済み</b>の期間です。'}締め日は「設定」で変更できます。受け取らなかった分も利用金額に含みます（請求しない場合は日別一覧で取消してください）。</p></div>`;
+          <details class="hintd2" style="margin-top:10px"><summary class="small muted">${end >= today ? `<b>集計中</b>（締め日 ${md(end)} まで変わります）` : '<b>締め済み</b>の期間です'}</summary><p class="small muted" style="margin:2px 0 0">締め日は「設定」で変更できます。受け取らなかった分も利用金額に含みます（請求しない場合は日別一覧で取消してください）。</p></details></div>`;
       $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); render(); };
       $('#nx', el).onclick = () => { ym = App.addMonth(ym, 1); render(); };
       $$('[data-g]', el).forEach((b) => b.onclick = () => { group = b.dataset.g; render(); });
@@ -528,7 +537,7 @@
     const ROSTER = ['総務', '経営企画', '物流課', '製剤課', '検査課', '包装課', '生産管理', '生産技術', '品質保証', '開発', '品質管理', '役員・その他'];
     const render = async () => {
       App.M = await Store.master(true); const M = App.M;
-      const box = (col, label, rows, hint) => `<div class="card"><h2 style="margin:0 0 4px">${label}<span class="muted small">（${rows.filter((x) => x.active).length}件）</span></h2><p class="small muted" style="margin:0 0 10px">${hint}</p>
+      const box = (col, label, rows, hint) => `<div class="card"><h2 style="margin:0 0 4px">${label}<span class="muted small">（${rows.filter((x) => x.active).length}件）</span></h2>${hint.length > 40 ? `<details class="hintd2"><summary class="small muted">${hint.split('。')[0]}。</summary><p class="small muted" style="margin:2px 0 0">${hint.split('。').slice(1).join('。')}</p></details>` : `<p class="small muted" style="margin:0 0 10px">${hint}</p>`}
         <div class="list">${rows.map((x) => `<div class="it"><span class="grow one" style="${x.active ? '' : 'opacity:.5'}"><b>${esc(x.name)}</b>${x.active ? '' : '（使わない）'}</span>
           <button class="btn sm" data-rn="${col}:${x.id}">名前変更</button><button class="btn sm" data-tg="${col}:${x.id}:${x.active ? 0 : 1}">${x.active ? '使わない' : '使う'}</button>${x.active ? '' : `<button class="btn sm danger" data-del="${col}:${x.id}">削除</button>`}</div>`).join('') || '<p class="muted">まだありません</p>'}</div>
         <div class="field" style="margin-top:12px"><label class="f">${label}を追加（1行に1つ、まとめて入れられます）</label><textarea class="input" id="add_${col}" rows="3" placeholder="${col === 'depts' ? '例：\n包装課\n製剤課' : '例：\n本社\n新庄工場'}"></textarea></div>

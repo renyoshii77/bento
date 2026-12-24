@@ -11,7 +11,7 @@
   async function menusFor(date) { return (await Store.menus()).filter((m) => m.date_from <= date && m.date_to >= date).sort((a, b) => (a.date_to < b.date_to ? -1 : 1)); }
   async function menuHtml(date, root) {
     const list = await menusFor(date);
-    if (!list.length) return '<div class="alert">この日のメニューはまだ登録されていません。</div>';
+    if (!list.length) return `<div class="empty"><span class="ic">${App.icon('menu')}</span><b>この日のメニューはまだです</b></div>`;
     return list.map((m) => `<div class="menuview" data-mid="${esc(m.id)}"><div class="row between" style="margin:8px 0"><b>${esc(m.title || m.name)}</b><span class="small muted">${m.date_from === m.date_to ? md(m.date_from) : `${md(m.date_from)}〜${md(m.date_to)}`}</span></div><div class="mbody muted small">読み込み中…</div></div>`).join('<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">');
   }
   // メニューのファイル本体を読み込んで表示（画像はタップで拡大、PDFは別画面で拡大）
@@ -170,7 +170,7 @@
           ${step(2, 'お弁当を選ぶ')}
           <div class="typesel colored big" id="defType">${typeBtns(st.defType)}</div>
           ${step(3, '注文したい日をタップ')}
-          <div class="small muted" style="margin:-4px 0 8px">何日でも続けて選べます。もう一度タップで外れます。注文済みの日をタップすると変更・キャンセル。</div>
+          <div class="small muted" style="margin:-4px 0 8px">何日でも選べます。注文済みの日は変更・取消</div>
           <div class="cal-head"><button class="btn sm" id="prev">‹ 前月</button><div class="ym">${App.ymLabel(st.ym)}</div><button class="btn sm" id="next">翌月 ›</button></div>
           <div class="cal">${'日月火水木金土'.split('').map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${'<div class="day blank"></div>'.repeat(first)}
             ${days.map((d) => `<div class="${cls(d)}" ${sty(d)} data-date="${d.date}" role="button" tabindex="0"><span class="dn">${Number(d.date.slice(8))}</span><span class="st">${stat(d)}</span></div>`).join('')}</div>
@@ -275,7 +275,7 @@
       const b = (o, label) => `<button data-o="${o}" class="${off === o ? 'on' : ''}">${label}<br><small>${md(L.addDays(mon, o))}〜${md(L.addDays(mon, o + 6))}</small></button>`;
       el.innerHTML = `<h1>メニュー表</h1><div class="card"><div class="seg block2">${b(0, '今週')}${b(7, '来週')}</div>
         <div id="mv" style="margin-top:14px">${list.length ? list.map((m) => `<div class="menuview" data-mid="${esc(m.id)}"><div class="row between" style="margin:8px 0"><b>${esc(m.title || m.name)}</b></div><div class="mbody muted small">読み込み中…</div></div>`).join('<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">')
-          : `<div class="alert">${off ? '来週' : '今週'}のメニューはまだ登録されていません。</div>`}</div></div>`;
+          : `<div class="empty"><span class="ic">${App.icon('menu')}</span><b>${off ? '来週' : '今週'}のメニューはまだです</b><span class="small muted">貼られたらここに出ます</span></div>`}</div></div>`;
       $$('[data-o]', el).forEach((x) => x.onclick = () => { off = Number(x.dataset.o); render(); });
       fillMenus(el);
     };
@@ -295,13 +295,13 @@
       el.innerHTML = `<h1>注文履歴</h1><div class="card">
         <div class="cal-head"><button class="btn sm" id="pv">‹</button><div class="ym" style="font-size:1rem">${esc(L.periodLabel(ym, cdUser()))}</div><button class="btn sm" id="nx">›</button></div>
         <div class="grid g3" style="margin-bottom:10px"><div class="stat"><div class="k">注文</div><div class="v">${act.length}<small>件</small></div></div>
-        <div class="stat"><div class="k">金額</div><div class="v" style="font-size:1.2rem">${yen(act.reduce((s, o) => s + o.price, 0))}</div></div>
+        <div class="stat"><div class="k">金額</div><div class="v nowrap" style="font-size:clamp(1.05rem,5.2vw,1.6rem)">${act.reduce((s, o) => s + o.price, 0).toLocaleString()}<small>円</small></div></div>
         <div class="stat"><div class="k">キャンセル</div><div class="v">${cx.length}<small>件</small></div></div></div>
         ${cx.length ? `<div class="row" style="justify-content:flex-end;margin-bottom:6px"><button class="btn sm" id="hideAll">🗑 キャンセル分を履歴から消す（${cx.length}件）</button></div>` : ''}
-        <div class="list">${rows.length ? rows.map((o) => `<div class="it" style="align-items:flex-start"><span class="tdot" style="margin-top:6px;background:${App.typeColor(o.type_id).c}"></span><div class="nowrap" style="flex:none"><b>${md(o.date)}</b></div>
+        <div class="list">${rows.length ? rows.map((o) => `<div class="it" style="align-items:flex-start"><span class="tdot" style="margin-top:6px;background:${App.typeColor(o.type_id).c}"></span><div class="nowrap hdate"><b>${md(o.date)}</b></div>
           <div class="grow" style="min-width:0"><div class="one"><b>${esc(App.type(o.type_id).name)}</b>${L.shiftOf(o) === 'night' ? ' <span class="chip night">夜勤</span>' : ''}</div><div class="muted small">${esc(App.site(o.site_id))}・<span class="nowrap">${yen(o.price)}</span></div>
           ${o.cancel_reason ? `<div class="small muted">キャンセル理由：${esc(o.cancel_reason)}</div>` : ''}
-          <details><summary class="small muted" style="cursor:pointer">変更履歴</summary>${(o.log || []).map(logLine).join('')}</details>
+          ${(o.log || []).length > 1 ? `<details><summary class="small muted" style="cursor:pointer">変更履歴（${o.log.length}）</summary>${o.log.map(logLine).join('')}</details>` : ''}
           ${o.status === 'cancelled' ? `<button class="btn sm" data-hide="${esc(o.id)}" style="margin-top:6px;white-space:nowrap">🗑 消す</button>` : ''}</div>
           <div style="flex:none">${App.orderChip(o)}${o.status === 'active' && !o.pickup_at && o.date < today ? '<div class="chip warn" style="margin-top:4px">未受け取り</div>' : ''}</div></div>`).join('') : '<p class="muted">この期間の注文はありません</p>'}</div></div>`;
       $('#pv', el).onclick = () => { ym = App.addMonth(ym, -1); sub(); };

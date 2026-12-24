@@ -259,6 +259,11 @@ with sync_playwright() as p:
         saved = pg.evaluate("async()=>{ const M=await Store.master(true); return [M.settings.deadline, M.settings.deadline_min] }")
         rec('設定：締切の時刻は 00〜23 の24時間で選べて、09:45 が保存される', len(hours) == 24 and hours[13] == '13' and saved == ['09:45', 585], dict(n=len(hours), saved=saved))
         pg.evaluate("async()=>{ await Store.saveSettings({deadline:'08:30',deadline_min:510}); await Store.master(true); }")
+        go(pg, '/admin/daily', 1200)
+        cv = pg.locator('.dcards .dcard:visible').count(); tv = pg.locator('#tbl table:visible').count()
+        rec('日別注文者一覧（スマホ）：1人1枚のカードで出て、横長の表は出ない', cv > 0 and tv == 0, dict(cards=cv, table=tv))
+        go(pg, '/admin', 1200)
+        rec('ダッシュボード：業者に伝える数は出さず、ホームへの案内がある', pg.locator('#main .card.phone').count() == 0 and 'ホームに出ています' in pg.locator('#main').inner_text())
         pg.close()
         # PC：上の帯に今日の日付。スマホでは出さない
         pg2, errs2 = start(b, 'tA', (1366, 768))
@@ -284,6 +289,11 @@ with sync_playwright() as p:
         big = pg3.locator('.pkdone .pkbig')
         import re as _re
         rec('受け取りを押すと、大きく「✔ 時刻 受け取り済み」と出る', big.count() == 1 and bool(_re.match(r'^✔ \d\d:\d\d 受け取り済み$', big.inner_text().strip())), big.inner_text() if big.count() else '')
+        go(pg3, '/history', 1000)
+        h = pg3.evaluate("()=>{ const it=[...document.querySelectorAll('#main .list .it')]; return [it.length, it.filter(x=>x.querySelector('details')).length] }")
+        rec('注文履歴：変更のない注文には「変更履歴」を出さない', h[0] > 0 and h[1] < h[0], h)
+        go(pg3, '/menu', 1000)
+        rec('メニュー表：まだない時は「まだです」の表示', pg3.locator('#main .empty').count() >= 1 or pg3.locator('#main img').count() >= 1)
         go(pg3, '/mypage', 1000)
         first = pg3.evaluate("()=>document.querySelector('#main .card').innerText.slice(0,40)")
         rec('マイページ：一番上は今月の金額、自分の情報は下', '分' in first and '氏名' not in first and pg3.locator('#main dl.kv').count() == 1, first)

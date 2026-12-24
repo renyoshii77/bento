@@ -403,3 +403,19 @@ html,body{background:var(--bg)}
 .btn .ic svg{width:1.25em;height:1.25em}
 .pks .ic svg{width:1em;height:1em;vertical-align:-2px}
 h2 .ic svg{width:20px;height:20px}
+
+/* 空っぽの時の表示 */
+.empty{display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px 12px;color:var(--sub);text-align:center;background:#f6f9f7;border:1px dashed #d3ded9;border-radius:14px}
+.empty .ic svg{width:34px;height:34px;color:#9fb3aa}
+.empty b{color:var(--ink)}
+/* 注文履歴：日付の幅をそろえる */
+.hdate{flex:none;width:5.6em}
+/* 長い説明は1行＋タップで続き */
+.hintd2{margin:0 0 10px}
+.hintd2 summary{cursor:pointer}
+/* 日別注文者一覧（スマホ）：1人1枚 */
+.dcards{margin:0}
+.dcard{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#fff}
+.dcard+.dcard{margin-top:8px}
+.dmeta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:4px 0 2px}
+.linkbtn{flex:none;background:none;border:0;padding:4px 2px;color:var(--pri);font-size:.85rem;font-weight:700;cursor:pointer;text-decoration:underline}
