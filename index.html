@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f7a5c">
+<meta name="theme-color" content="#ffffff">
 <title>お弁当発注</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon-32.png" type="image/png">
@@ -14,8 +14,11 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div id="splash"><img src="icon-192.png" alt=""><b>お弁当発注</b></div>
 <div id="app"><p style="padding:40px;text-align:center;color:#5d6b66">読み込み中…</p></div>
 <div id="toast"></div>
+<script>(function(){var t0=Date.now();function off(){var s=document.getElementById('splash');if(!s)return;s.classList.add('out');setTimeout(function(){s.remove()},400)}
+var iv=setInterval(function(){var a=document.getElementById('app');var ready=a&&!/^\s*読み込み中…\s*$/.test(a.innerText||'');if((ready&&Date.now()-t0>500)||Date.now()-t0>4000){clearInterval(iv);off()}},80)})();</script>
 <script>window.__T={t0:Date.now(),m:[]};window.__mark=function(k){if(!__T.m.some(function(x){return x[0]===k}))__T.m.push([k,Date.now()-__T.t0])};</script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>

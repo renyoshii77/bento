@@ -419,3 +419,43 @@ h2 .ic svg{width:20px;height:20px}
 .dcard+.dcard{margin-top:8px}
 .dmeta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:4px 0 2px}
 .linkbtn{flex:none;background:none;border:0;padding:4px 2px;color:var(--pri);font-size:.85rem;font-weight:700;cursor:pointer;text-decoration:underline}
+
+/* ===== 本格アプリ風（12/25） ===== */
+/* 上の帯：白くて細い帯。アプリ名は緑の字、メニューはアイコンだけ */
+.topbar{background:rgba(255,255,255,.92);-webkit-backdrop-filter:saturate(1.6) blur(12px);backdrop-filter:saturate(1.6) blur(12px);color:var(--ink);box-shadow:0 1px 0 #e1e8e4;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top))}
+.topbar .brand{color:var(--pri-d);font-size:1rem}
+.topbar .bi{width:30px;height:30px;border-radius:8px;box-shadow:none}
+.topbar .who{color:var(--sub);opacity:1}
+.topbar .menubtn{background:transparent;border:0;color:var(--ink);width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:12px}
+.topbar .menubtn:active{background:#eef3f1}
+.topbar .tdate{background:#eef3f1;color:var(--pri-d)}
+.topbar .adm{background:var(--pri-l);color:var(--pri-d)}
+/* 起動画面 */
+#splash{position:fixed;inset:0;z-index:999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .35s ease}
+#splash img{width:96px;height:96px;border-radius:24px;box-shadow:0 16px 34px -14px rgba(10,80,55,.55);animation:splashIn .5s ease both}
+#splash b{font-size:1.25rem;color:var(--pri-d);letter-spacing:.06em;animation:splashIn .5s .08s ease both}
+#splash.out{opacity:0;pointer-events:none}
+@keyframes splashIn{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+/* 読み込み中の仮の形 */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skel{display:flex;flex-direction:column;gap:12px;padding-top:4px}
+.sk{display:block;border-radius:14px;background:linear-gradient(90deg,#e7eeea 0%,#f3f7f5 50%,#e7eeea 100%);background-size:200% 100%;animation:skel 1.2s ease-in-out infinite}
+.sk.h{height:26px;width:45%}.sk.card{height:170px}.sk.line{height:16px;width:80%}.sk.line.s{width:55%}.sk.card2{height:110px}
+@keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
+/* 下から出てくる画面：つまみを付けて、スッと上がる */
+@media(max-width:699px){
+  .modal{animation:sheetUp .26s cubic-bezier(.2,.8,.2,1) both;padding-top:26px;position:relative}
+  .modal::before{content:'';position:absolute;top:9px;left:50%;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:#d5ddd9}
+  .modal-bg{animation:fadeIn .2s ease both}
+}
+@keyframes sheetUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+/* 押した時に少し沈む */
+.btn:active,.bottomnav a:active,.day:active{transform:scale(.97)}
+.btn,.bottomnav a,.day{transition:transform .08s ease}
+/* 受け取った時のチェックマーク */
+.pkdone .pkbig{animation:pop .35s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.topbar .brand{display:flex;align-items:center;gap:8px}
+.sk{background:linear-gradient(90deg,#dde6e1 0%,#edf2ef 50%,#dde6e1 100%);background-size:200% 100%}

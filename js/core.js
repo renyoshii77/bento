@@ -109,7 +109,7 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/24 23:00',
+  VERSION: '12/25 06:30',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   pushInfo() {
     const st = Store.pushState ? Store.pushState() : 'unsupported';
@@ -168,7 +168,7 @@ const App = {
       <header class="topbar"><div class="brand"><img src="icon-192.png" alt="" class="bi">お弁当発注</div>
         <span class="tdate">${(() => { const d = L.jst().date; return `${Number(d.slice(5, 7))}月${Number(d.slice(8))}日（${'日月火水木金土'[new Date(d + 'T00:00:00').getDay()]}）`; })()}</span>
         <span class="who">${App.esc(u.name)}${admin ? '<span class="adm">管理者</span>' : ''}</span>
-        <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen');App.diag()" title="メニュー">☰ メニュー</button>
+        <button class="iconbtn menubtn" onclick="document.body.classList.toggle('navopen');App.diag()" title="メニュー" aria-label="メニュー"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       </header>
       <div class="shell">
         <nav class="side">${App.NAV.map(link).join('')}${admin ? `<div class="sec">管理メニュー</div>${App.ADMIN_NAV.map(link).join('')}` : u.menu_editor ? `<div class="sec">担当</div>${link(['/admin/menus', 'image', 'メニュー表登録'])}` : ''}
@@ -190,7 +190,8 @@ const App = {
     let page = App.pages[path];
     if (path.startsWith('/admin') && App.me.role !== 'admin' && !(path === '/admin/menus' && App.me.menu_editor)) { App._h = '/home'; return App.render(); } // 管理者以外はホームへ（メニュー担当はメニュー表登録だけ開ける）
     if (!page) { main.innerHTML = '<div class="card">ページが見つかりません。<a href="#/home">ホームへ</a></div>'; return; }
-    main.innerHTML = '<p class="muted">読み込み中…</p>';
+    // 読み込み中は灰色の仮の形を出す（文字は読み上げ・電波チェック用に残す）
+    main.innerHTML = '<div class="skel"><span class="sr">読み込み中…</span><i class="sk h"></i><i class="sk card"></i><i class="sk line"></i><i class="sk line s"></i><i class="sk card2"></i></div>';
     window.scrollTo(0, 0);
     const rt = App._rt = (App._rt || 0) + 1; setTimeout(() => { if (App._rt === rt) App.slowCheck(); }, 8000);
     try { await page(main, query); } catch (e) { console.error(e); main.innerHTML = `<div class="alert err">${App.esc(e.message)}</div>`; }
