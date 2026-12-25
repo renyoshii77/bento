@@ -351,6 +351,12 @@ with sync_playwright() as p:
                     for g in ('部署別', '届け先別'): pg.locator(f'#main button:has-text("{g}")').first.click(); pg.wait_for_timeout(400); res[path] += pg.evaluate(M)
             rec(f'管理者の表（幅{wd}）：横スライドが出ない', all(x <= 1 for v in res.values() for x in v) and not errs, res); pg.close()
     section('表の横幅', s_tables)
+    # 13-3. マイページの通知の説明：管理者にだけ「まとめ」の一文が出る
+    def s_admnote():
+        for who, want in (('tA', True), ('tU', False)):
+            pg, errs = start(b, who); go(pg, '/mypage', 900); t = pg.locator('#pushBox').inner_text()
+            rec(f"通知の説明：{'管理者には' if want else '一般の人には'}まとめの一文が{'出る' if want else '出ない'}", ('何人いるか' in t) == want and not errs); pg.close()
+    section('管理者のまとめ', s_admnote)
     # 14. 月別集計：締め日から7日間は締めたばかりの月、8日目から今の月
     def s_close():
         pg, errs = start(b, 'tA')

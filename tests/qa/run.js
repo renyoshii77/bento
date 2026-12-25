@@ -388,6 +388,19 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     return expect(ok, `管理者が見る通知オンの人${marked.size}人・対象${r.people}人（受け取り済み・夜勤・キャンセル・頼んでない人は除外）・送った宛先[${sentTo.join(',')}]・送信${r.sent}・使われていない宛先の削除${r.removed}`);
   });
 
+  await T('通知', '夕方のまとめは、管理者で通知をオンにしている人にだけ、人数だけを送る（0人の日は送らない）', async () => {
+    const R = require('../../tools/pickup-reminder'); const d = futureDays[39]; const my = A.me.emp; const now = '2026-12-18 10:00:00';
+    const none = await R.runAdmin(A.db, async (m) => m.map(() => ({ ok: true })), d); // 管理者がまだ誰もオンにしていない
+    await A.db.doc('push_tokens/tok-adm').set({ emp: my, token: 'tok-adm', updated_at: now });
+    let msgs = []; const send = async (m) => { msgs = m; return m.map(() => ({ ok: true })); };
+    const r = await R.runAdmin(A.db, send, d); const got = msgs; msgs = [];
+    const zero = await R.runAdmin(A.db, send, '2020-01-06'); const zeroSent = msgs.length;
+    await A.db.doc('push_tokens/tok-adm').delete();
+    const w = got[0] && got[0].webpush; const names = (await A.Store.employees()).filter((e) => ['0090', '0094'].includes(e.id)).map((e) => e.name);
+    const ok = none.sent === 0 && r.people === 2 && got.length === 1 && got[0].token === 'tok-adm' && /まだ2人/.test(w.notification.body) && !names.some((n) => w.notification.body.includes(n)) && w.fcmOptions.link.includes('/admin/daily?date=' + d) && zero.people === 0 && zeroSent === 0;
+    return expect(ok, `まだの人${r.people}人・送った宛先[${got.map((x) => x.token).join(',')}]・0人の日の送信${zeroSent}・文「${w && w.notification.body}」`);
+  });
+
   log('== 同時にアプリを開く（ログインからホームが出るまで・テスト用データベース上）');
   metrics.openLoad = [];
   for (const n of [20, 50, 141]) {
