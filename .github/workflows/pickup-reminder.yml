@@ -9,7 +9,7 @@ on:
         required: false
         default: '1'
       slot:
-        description: 1＝お昼（12:25）の分／2＝夕方（16:00）の分
+        description: 1＝お昼（12:25）の分／2＝夕方（16:00）の分／3＝管理者へのまとめ（13:30）
         required: false
         default: '1'
       test_emp:

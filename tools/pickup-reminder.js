@@ -1,5 +1,5 @@
 // 受け取り忘れの通知：今日お弁当を頼んでいて（日勤）、まだ「受け取りました」を押していない人の端末にだけ送る。
-// 毎日12:25（お昼）と16:00（夕方）に cron-job.org が GitHub Actions を起動して動く（GitHub自身の定時実行は遅れるので予備）。ログには件数だけ出し、名前や社員番号は出さない。
+// 毎日12:25（お昼）・13:30（管理者へのまとめ）・16:00（夕方）に cron-job.org が GitHub Actions を起動して動く（GitHub自身の定時実行は遅れるので予備）。ログには件数だけ出し、名前や社員番号は出さない。
 const APP_URL = 'https://bento-order-6c2a4.web.app';
 const todayJST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
@@ -32,7 +32,7 @@ async function run(db, send, today = todayJST()) {
   }
   return res;
 }
-// 管理者向けのまとめ（夕方だけ）：まだ押していない人が何人いるかを、通知をオンにしている管理者にだけ送る。
+// 管理者向けのまとめ（13:30・slot '3'）：まだ押していない人が何人いるかを、通知をオンにしている管理者にだけ送る。
 // 画面を閉じていても見えるので、名前は入れず人数だけ。0人の日は送らない
 const adminMessage = (token, n, today) => ({
   token,
@@ -76,7 +76,7 @@ if (require.main === module) {
       const devices = (await db.collection('push_tokens').get()).docs.filter((d) => emps.has(d.data().emp)).length;
       let conn = 'OK';
       try { await m.send(message('check-only-not-a-real-device'), true); } catch (e) { conn = GONE.includes(e.code) ? 'OK' : 'NG（' + e.code + '）'; }
-      console.log(`試し：送る相手 ${emps.size}人・端末 ${devices}台・送る仕組みへの接続 ${conn}・夕方のまとめが届く管理者の端末 ${(await adminDevices(db)).length}台`);
+      console.log(`試し：送る相手 ${emps.size}人・端末 ${devices}台・送る仕組みへの接続 ${conn}・まとめが届く管理者の端末 ${(await adminDevices(db)).length}台`);
       if (conn !== 'OK') process.exit(1);
       return;
     }
@@ -89,15 +89,16 @@ if (require.main === module) {
     }
     // 同じ日に2回送らない（GitHubの自動実行が遅れて、手動で送った後に動いた時など）。遅れすぎた時（14時以降）も送らない
     const flag = db.doc('config/pickup_reminder'); const today = todayJST(); const hour = new Date(Date.now() + 9 * 3600e3).getUTCHours();
-    const SLOT = process.env.SLOT === '2' ? '2' : '1'; const FK = SLOT === '2' ? 'last_date_2' : 'last_date'; const SN = SLOT === '2' ? '夕方' : 'お昼';
+    const SLOT = ['2', '3'].includes(process.env.SLOT) ? process.env.SLOT : '1'; const FK = { 1: 'last_date', 2: 'last_date_2', 3: 'last_date_3' }[SLOT]; const SN = { 1: 'お昼', 2: '夕方', 3: '管理者へのまとめ' }[SLOT];
     if (process.env.CHECK === '2') { await flag.set({ [FK]: today }, { merge: true }); return console.log(`今日の${SN}の分は送った扱いにしました`); }
     if (((await flag.get()).data() || {})[FK] === today) return console.log(`今日の${SN}の分はもう送ってあるので送りません`);
     if (process.env.GITHUB_EVENT_NAME === 'schedule' && hour >= 14) return console.log('自動実行が遅れすぎたので送りません');
+    if (SLOT === '3') { // 管理者へのまとめだけを送る（本人には送らない）
+      const a = await runAdmin(db, sendMsgs, today); await flag.set({ [FK]: today }, { merge: true });
+      return console.log(`管理者へのまとめ：まだ押していない人 ${a.people}人・管理者の端末 ${a.devices}台・送信 ${a.sent}・失敗 ${a.failed}`);
+    }
     const r = await run(db, (tokens) => send(tokens, SLOT));
     await flag.set({ [FK]: today }, { merge: true });
     console.log(`受け取り忘れの通知（${SN}）：対象 ${r.people}人・端末 ${r.devices}台・送信 ${r.sent}・失敗 ${r.failed}（使われていない宛先を ${r.removed}件 削除）`);
-    if (SLOT === '2') { // 管理者向けのまとめ。失敗しても、本人への通知は済んでいるので止めない
-      try { const a = await runAdmin(db, sendMsgs, today); console.log(`管理者へのまとめ：まだ押していない人 ${a.people}人・管理者の端末 ${a.devices}台・送信 ${a.sent}・失敗 ${a.failed}`); } catch (e) { console.log('管理者へのまとめ：失敗', e.code || 'エラー'); }
-    }
   })().catch((e) => { console.error('失敗:', e.code || e.message); process.exit(1); });
 }

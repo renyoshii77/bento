@@ -388,7 +388,7 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
     return expect(ok, `管理者が見る通知オンの人${marked.size}人・対象${r.people}人（受け取り済み・夜勤・キャンセル・頼んでない人は除外）・送った宛先[${sentTo.join(',')}]・送信${r.sent}・使われていない宛先の削除${r.removed}`);
   });
 
-  await T('通知', '夕方のまとめは、管理者で通知をオンにしている人にだけ、人数だけを送る（0人の日は送らない）', async () => {
+  await T('通知', '13:30のまとめは、管理者で通知をオンにしている人にだけ、人数だけを送る（0人の日は送らない）', async () => {
     const R = require('../../tools/pickup-reminder'); const d = futureDays[39]; const my = A.me.emp; const now = '2026-12-18 10:00:00';
     const none = await R.runAdmin(A.db, async (m) => m.map(() => ({ ok: true })), d); // 管理者がまだ誰もオンにしていない
     await A.db.doc('push_tokens/tok-adm').set({ emp: my, token: 'tok-adm', updated_at: now });
