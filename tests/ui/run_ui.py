@@ -332,6 +332,25 @@ with sync_playwright() as p:
             pg2.close()
     section('長い名前', s_long)
 
+    # 13-2. 管理者の表は、どの幅の窓でも横にずらさず見える（長い名前・長い取消理由があっても）
+    def s_tables():
+        for wd in (768, 900, 1024, 1160, 1366):
+            pg, errs = start(b, 'tA', (wd, 768))
+            pg.add_style_tag(content='.tablewrap::-webkit-scrollbar{width:16px;height:16px}')
+            pg.evaluate("""async()=>{ const N='マリア クリスティーナ サントス デラクルス'; const d=L.jst().date; await Store.createEmployees([['L1',N,'3'],['L2','村上 珠子','4']].map(([emp_no,name,dept_id])=>({emp_no,name,role:'user',dept_id}))); await Store.employees(true);
+              for(const [emp,name] of [['L1',N],['L2','村上 珠子']]) await L.placeOrders(App.me,{emp,site_id:'2',items:[{date:d,type_id:'3'}],adminOverride:true,who:{name,dept_id:'3'}});
+              await L.cancelOrder(App.me,(await Store.ordersRange(d,d)).find(o=>o.emp==='L2'),'急な体調不良で休むと電話があったため'); }""")
+            M = "()=>[...document.querySelectorAll('#main .tablewrap')].filter(x=>x.offsetParent).map(x=>x.scrollWidth-x.clientWidth)"
+            res = {}
+            for path in ('/admin/daily', '/admin/monthly', '/admin/employees', '/admin/sheet'):
+                go(pg, path, 800)
+                if path == '/admin/daily':
+                    pg.evaluate("()=>{ const c=[...document.querySelectorAll('.check')].find(x=>x.innerText.includes('キャンセルした人')).querySelector('input'); if(!c.checked) c.click() }"); pg.wait_for_timeout(400)
+                res[path] = pg.evaluate(M)
+                if path == '/admin/monthly':
+                    for g in ('部署別', '届け先別'): pg.locator(f'#main button:has-text("{g}")').first.click(); pg.wait_for_timeout(400); res[path] += pg.evaluate(M)
+            rec(f'管理者の表（幅{wd}）：横スライドが出ない', all(x <= 1 for v in res.values() for x in v) and not errs, res); pg.close()
+    section('表の横幅', s_tables)
     # 14. 月別集計：締め日から7日間は締めたばかりの月、8日目から今の月
     def s_close():
         pg, errs = start(b, 'tA')
