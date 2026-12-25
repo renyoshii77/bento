@@ -510,7 +510,7 @@ table.t.etable th,table.t.etable td{padding:6px 8px}
 table.t.etable td.ename{white-space:normal;min-width:7em;overflow-wrap:anywhere}
 table.t.etable td.erole{white-space:normal;width:8.5em}
 table.t.etable td.erole .chip{margin:1px 0}
-table.t.etable .btn.sm{padding:4px 9px;font-size:.82rem}
+table.t.etable .btn.sm{gap:0;padding:4px 9px;font-size:.82rem}
 table.t.etable .chip{font-size:.74rem;padding:2px 8px}
 @media (min-width:700px) and (max-width:767px),(min-width:900px) and (max-width:1080px){
   table.t.etable th,table.t.etable td{padding:6px 4px}
