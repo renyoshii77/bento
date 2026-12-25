@@ -12,29 +12,17 @@ window.Store = (() => {
     return null;
   };
   const eq = (f, val) => ({ fieldFilter: { field: { fieldPath: f }, op: 'EQUAL', value: { stringValue: val } } });
-  const restQuery = async (col, filters) => {
+  const restOrders = async (filters) => {
     if (!auth.currentUser) throw new Error('rest unavailable');
     const token = await auth.currentUser.getIdToken();
-    const where = !filters.length ? undefined : filters.length === 1 ? filters[0] : { compositeFilter: { op: 'AND', filters } };
+    const where = filters.length === 1 ? filters[0] : { compositeFilter: { op: 'AND', filters } };
     const base = window.FIREBASE_EMULATOR ? `http://${window.FIREBASE_EMULATOR}:8080` : 'https://firestore.googleapis.com';
     const r = await fetch(`${base}/v1/projects/${window.FIREBASE_CONFIG.projectId}/databases/(default)/documents:runQuery`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: col }], where } }),
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'orders' }], where } }),
     });
     if (!r.ok) throw new Error('rest ' + r.status);
     return (await r.json()).filter((x) => x.document).map((x) => ({ id: x.document.name.split('/').pop(), ...restVal({ mapValue: { fields: x.document.fields } }) }));
-  };
-  const restOrders = (filters) => restQuery('orders', filters);
-  const cmp = (f, op, val) => ({ fieldFilter: { field: { fieldPath: f }, op, value: { stringValue: val } } });
-  // スマホに控えを残すデータは、必ずサーバーから読めた時だけ使う。
-  // ふつうの get() は電波が切れていると、エラーではなく「空っぽ」を返すことがある。
-  // それを控えに残すと、休みの日が消えたまま（＝注文できてしまう）になるため（12/25に実際に起きた）
-  const fromServer = async (q, rest) => {
-    try { return docs(await q.get({ source: 'server' })); } catch (e) {
-      if (e && e.code === 'permission-denied') throw e;
-      if (rest) { try { return await rest(); } catch (_) {} }
-      throw e;
-    }
   };
   const DOMAIN = '@bento.local'; // ログイン用の内部アドレス（メールは送られない）
   const enc = (s) => String(s).split('').map((c) => (/[a-z0-9]/.test(c) ? c : '_' + c.charCodeAt(0).toString(16))).join('');
@@ -222,11 +210,10 @@ window.Store = (() => {
     async master(force) {
       if (!force && mc && Date.now() - mAt < 30000) return mc;
       const settings = await readSettings(true); const rev = settings.rev || 0;
-      const key = 'bento_master2_' + pid(); let c = LS.get(key);
+      const key = 'bento_master_' + pid(); let c = LS.get(key);
       if (!c || c.rev !== rev) {
-        const col = (n) => fromServer(db.collection(n), () => restQuery(n, []));
-        const [sites, depts, types, pr] = await Promise.all([col('sites'), col('depts'), col('types'), db.doc('config/prices').get({ source: 'server' })]);
-        c = { rev, sites, depts, types, prices: pr.data() || {} }; LS.set(key, c);
+        const [sites, depts, types, pr] = await Promise.all([db.collection('sites').get(), db.collection('depts').get(), db.collection('types').get(), db.doc('config/prices').get()]);
+        c = { rev, sites: docs(sites), depts: docs(depts), types: docs(types), prices: pr.data() || {} }; LS.set(key, c);
       }
       const sort = (a, b) => (a.sort || 0) - (b.sort || 0) || Number(a.id) - Number(b.id);
       mc = { sites: [...c.sites].sort(sort), depts: [...c.depts].sort(sort), types: [...c.types].sort(sort).map((t) => ({ ...t, price: c.prices[t.id] ?? 0 })), settings };
@@ -240,19 +227,14 @@ window.Store = (() => {
     // ---------- 会社カレンダー ----------
     async calendar(from, to) {
       const months = L.monthsBetween(from, to);
-      const all = async () => Object.fromEntries((await wrap(() => fromServer(db.collection('calendar').where('date', '>=', from).where('date', '<=', to)))).map((r) => [r.date, r]));
+      const all = async () => Object.fromEntries(docs(await db.collection('calendar').where('date', '>=', from).where('date', '<=', to).get()).map((r) => [r.date, r]));
       if (months.length > 24) return all(); // バックアップなど全期間は、その都度読む
-      const rev = (await readSettings()).cal_rev || 0; const key = 'bento_cal2_' + pid();
-      const old = LS.get(key); let c = old; if (!c || c.rev !== rev) c = { rev, m: {} };
+      const rev = (await readSettings()).cal_rev || 0; const key = 'bento_cal_' + pid();
+      let c = LS.get(key); if (!c || c.rev !== rev) c = { rev, m: {} };
       const miss = months.filter((m) => !c.m[m]);
       if (miss.length) {
         const s0 = L.monthRange(miss[0]).start, s1 = L.monthRange(miss[miss.length - 1]).end;
-        let got;
-        try { got = await fromServer(db.collection('calendar').where('date', '>=', s0).where('date', '<=', s1), () => restQuery('calendar', [cmp('date', 'GREATER_THAN_OR_EQUAL', s0), cmp('date', 'LESS_THAN_OR_EQUAL', s1)])); } catch (e) {
-          // 読めなかった時：前の控えがあればそれを使う（保存はしない）。無ければ「休みなし」と見せずにエラーにする
-          if (old && old.m && months.every((m) => old.m[m])) return Object.fromEntries(months.flatMap((m) => old.m[m]).filter((r) => r.date >= from && r.date <= to).map((r) => [r.date, r]));
-          throw friendly(e);
-        }
+        const got = docs(await db.collection('calendar').where('date', '>=', s0).where('date', '<=', s1).get());
         miss.forEach((m) => { c.m[m] = got.filter((r) => r.date.slice(0, 7) === m); });
         const keep = Object.keys(c.m).sort().slice(-12); c.m = Object.fromEntries(keep.map((k) => [k, c.m[k]])); LS.set(key, c);
       }
@@ -316,7 +298,7 @@ window.Store = (() => {
       for (let i = 0; i < need.length; i += 400) { const b = db.batch(); need.slice(i, i + 400).forEach((d) => b.update(d.ref, { ym: d.data().date.slice(0, 7) })); await b.commit(); }
       return need.length;
     },
-    async ordersRange(from, to) { return wrap(() => fromServer(db.collection('orders').where('date', '>=', from).where('date', '<=', to), () => restQuery('orders', [cmp('date', 'GREATER_THAN_OR_EQUAL', from), cmp('date', 'LESS_THAN_OR_EQUAL', to)]))); },
+    async ordersRange(from, to) { return docs(await db.collection('orders').where('date', '>=', from).where('date', '<=', to).get()); },
     // その日の全員の注文。待ち受けの返事が1.5秒来なければ「その場で1回読む」で全員分を出し、そのあとの変化は待ち受けで反映する
     // （手元に残っている一部だけの結果は出さない）
     watchOrdersByDate(date, cb) {
@@ -331,7 +313,7 @@ window.Store = (() => {
     // ---------- 従業員（管理者） ----------
     async employees(force) {
       if (!force && empCache && Date.now() - empAt < 60000) return empCache;
-      empCache = await wrap(() => fromServer(db.collection('employees'), () => restQuery('employees', []))); empAt = Date.now(); return empCache;
+      empCache = docs(await db.collection('employees').get()); empAt = Date.now(); return empCache;
     },
     // 管理者は社員番号・氏名などを登録するだけ。パスワードは本人が「はじめての方」から決める
     async createEmployee(data) {
@@ -375,7 +357,7 @@ window.Store = (() => {
     async deleteEmployee(e) {
       return wrap(async () => { const b = db.batch(); b.delete(db.doc('employees/' + e.id)); b.delete(db.doc('login/' + e.id)); if (e.uid) b.delete(db.doc('auth/' + e.uid)); await b.commit(); empCache = null; });
     },
-    async allOrders() { return wrap(() => fromServer(db.collection('orders'))); },
+    async allOrders() { return docs(await db.collection('orders').get()); },
     // 終わってから日がたったメニュー表を消す（画像がたまり続けないように）
     async cleanupMenus(keepDays = 14) {
       const limit = L.addDays(L.jst().date, -keepDays); const old = (await this.menus()).filter((m) => m.date_to && m.date_to < limit);
@@ -398,11 +380,8 @@ window.Store = (() => {
     // メニュー一覧は1分間使い回す。画像は一度読んだら端末に残して、2回目からはすぐ表示
     async menus() {
       if (menuList && Date.now() - menuAt < 60000) return menuList;
-      const rev = (await readSettings()).menu_rev || 0; const key = 'bento_menus2_' + pid(); const c = LS.get(key);
-      if (c && c.rev === rev) menuList = c.list; else {
-        let got; try { got = await fromServer(db.collection('menus'), () => restQuery('menus', [])); } catch (e) { return (c && c.list) || []; } // メニュー表が読めなくても注文はできるように。控えには残さない
-        menuList = got; LS.set(key, { rev, list: menuList });
-      }
+      const rev = (await readSettings()).menu_rev || 0; const key = 'bento_menus_' + pid(); const c = LS.get(key);
+      if (c && c.rev === rev) menuList = c.list; else { menuList = docs(await db.collection('menus').get()); LS.set(key, { rev, list: menuList }); }
       menuAt = Date.now(); return menuList;
     },
     async uploadMenu(meta, blob) {
