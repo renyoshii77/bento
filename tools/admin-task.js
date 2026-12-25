@@ -61,6 +61,15 @@ const now = jst.toISOString().slice(0, 19).replace('T', ' ');
     const all = (await db.collection('employees').get()).docs.map((e) => e.data()).filter((e) => e.active !== true);
     console.log('有効でない人の数:', all.length, ' activeの値:', JSON.stringify(all.map((e) => e.active)), ' 更新日時:', JSON.stringify(all.map((e) => e.updated_at)));
   }
+  // ⑤-2 会社カレンダーの1か月分と版番号を見る（読むだけ）
+  if (/^\d{4}-\d{2}$/.test(process.env.INSPECT_CAL || '')) {
+    const m = process.env.INSPECT_CAL; const q = await db.collection('calendar').where('date', '>=', m + '-01').where('date', '<=', m + '-31').get();
+    const t = (x) => new Date(x.toMillis() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+    q.docs.forEach((d) => console.log('暦:', d.id, d.data().day_type, d.data().orderable, '更新', t(d.updateTime)));
+    const s = await db.doc('config/settings').get(); console.log('暦:', m, q.size, '件／cal_rev', s.data().cal_rev, '／設定の更新', t(s.updateTime));
+    const os = (await db.collection('orders').where('date', '>=', m + '-01').where('date', '<=', m + '-31').get()).docs.map((d) => d.data()); const off = new Set(q.docs.filter((d) => !d.data().orderable).map((d) => d.id));
+    console.log('暦: 休みの日に入っている有効な注文', os.filter((o) => o.status === 'active' && off.has(o.date)).length, '件');
+  }
   // ⑥ 前からある注文に名前と部署を書き足す（管理者の画面で名簿を読まずに済むように）
   if (process.env.BACKFILL_NAMES) {
     const emps = new Map((await db.collection('employees').get()).docs.map((d) => [d.id, d.data()]));

@@ -20,6 +20,9 @@ on:
       inspect_emp:
         description: 状態を調べる社員番号
         required: false
+      inspect_cal:
+        description: カレンダーを見る月（例 2026-12・読むだけ）
+        required: false
       backfill_names:
         description: 前の注文に名前を書き足す（1で実行）
         required: false
@@ -38,4 +41,5 @@ jobs:
           MENU_EDITOR_HASH: ${{ inputs.menu_editor_hash }}
           REPORT: ${{ inputs.report }}
           INSPECT_EMP: ${{ inputs.inspect_emp }}
+          INSPECT_CAL: ${{ inputs.inspect_cal }}
           BACKFILL_NAMES: ${{ inputs.backfill_names }}
