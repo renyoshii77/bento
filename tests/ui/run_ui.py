@@ -300,6 +300,28 @@ with sync_playwright() as p:
         rec('マイページ：一番上は今月の金額、自分の情報は下', '分' in first and '氏名' not in first and pg3.locator('#main dl.kv').count() == 1, first)
         rec('ここまでエラーなし（見た目の改善）', not (errs + errs2 + errs3), '; '.join((errs + errs2 + errs3)[:2])); pg3.close()
     section('見た目の改善', s_visual)
+
+    # 13. 長い名前の人がいても崩れない／字の濃さ
+    def s_long():
+        pg, errs = start(b, 'tA')
+        name = 'マリア クリスティーナ サントス デラクルス'
+        pg.evaluate("""async(name)=>{ await Store.createEmployees([{emp_no:'L0001',name,role:'user',dept_id:'1'}]); await Store.master(true); const d=L.jst().date;
+          await L.placeOrders(App.me,{emp:'L0001',site_id:'1',items:[{date:d,type_id:'1'}],adminOverride:true,who:{name,dept_id:'1'}}); }""", name)
+        go(pg, '/admin/daily', 1200)
+        r = pg.evaluate("""()=>{ const W=innerWidth; const bs=[...document.querySelectorAll('#tbl [data-a]')].filter(x=>x.offsetParent);
+          const wrap=[...document.querySelectorAll('#tbl .tablewrap')].find(x=>x.offsetParent); const right=wrap?wrap.getBoundingClientRect().right:W;
+          const nm=[...document.querySelectorAll('#tbl b')].filter(x=>x.offsetParent && x.textContent.includes('デラクルス'));
+          return {n:bs.length, out:bs.filter(x=>x.getBoundingClientRect().right>right+1).length, nm:nm.length, cut:nm.filter(x=>{const q=x.parentElement;return q.scrollWidth>q.clientWidth+1}).length} }""")
+        rec('日別一覧：長い名前の人がいても、操作ボタンが画面の外に出ない', r['n'] > 0 and r['out'] == 0, r)
+        rec('日別一覧：長い名前が途中で切れない', r['nm'] >= 1 and r['cut'] == 0, r)
+        go(pg, '/admin/employees', 1000)
+        c = pg.evaluate("()=>{ const x=[...document.querySelectorAll('#main .pname')].filter(x=>x.offsetParent && x.textContent.includes('デラクルス')); return [x.length, x.filter(q=>q.scrollWidth>q.clientWidth+1 || !q.textContent.includes('L0001')).length] }")
+        if c[0]: rec('従業員（スマホ）：長い名前でも切れず、社員番号も見える', c[1] == 0, c)
+        lo = pg.evaluate("""()=>{ const lum=h=>{const f=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*f[0]+.7152*f[1]+.0722*f[2]};
+          return App.TYPE_COLORS.slice(0,3).map(c=>+(1.05/(lum(c.c)+.05)).toFixed(2)) }""")
+        rec('お弁当の種類の色：白い字との明るさの差が4.5倍以上（読みやすさ）', min(lo) >= 4.5, lo)
+        rec('ここまでエラーなし（長い名前）', not errs, '; '.join(errs[:2])); pg.close()
+    section('長い名前', s_long)
     b.close()
 
 bad = [r for r in R if not r[1]]

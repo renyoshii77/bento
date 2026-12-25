@@ -49,7 +49,7 @@
         const act = phoneOrders.filter((o) => o.status === 'active');
         const isToday = aDate <= now.date; /* 今日と過去の日は受け取りの印を出す（先の日は出さない） */ const picked = act.filter((o) => o.pickup_at).length;
         const sorted = (list) => list.slice().sort((x, y) => (x.pickup_at ? 1 : 0) - (y.pickup_at ? 1 : 0) || String(x.type_id).localeCompare(String(y.type_id)) || String(x.emp).localeCompare(String(y.emp)));
-        const row = (o) => { const c = App.typeColor(o.type_id); return `<div class="it"><span class="tdot" style="background:${c.c}"></span><b class="grow one">${esc(App.personOf(em, o).name)}${L.shiftOf(o) === 'night' ? ' <span class="chip night">夜勤</span>' : ''}</b><span class="small" style="color:${c.d}">${esc(App.type(o.type_id).name)}</span>
+        const row = (o) => { const c = App.typeColor(o.type_id); return `<div class="it"><span class="tdot" style="background:${c.c}"></span><b class="grow pname">${esc(App.personOf(em, o).name)}${L.shiftOf(o) === 'night' ? ' <span class="chip night">夜勤</span>' : ''}</b><span class="small" style="color:${c.d}">${esc(App.type(o.type_id).name)}</span>
           ${isToday ? (o.pickup_at ? `<span class="chip pick">✔ ${esc(o.pickup_at.slice(11, 16))}</span>` : '<span class="chip warn">未受け取り</span>') : ''}</div>`; };
         const people = `<div class="card"><div class="row between"><h2 style="margin:0">👥 注文した人（${act.length}人）</h2><a class="small" href="#/admin/daily?date=${aDate}">一覧・追加 ›</a>
             ${isToday && act.length ? `<span class="chip ${picked === act.length ? 'pick' : 'warn'}">受け取り ${picked}/${act.length}人</span>` : ''}</div>
@@ -174,7 +174,7 @@
           <div class="cal-head"><button class="btn sm" id="prev">‹ 前月</button><div class="ym">${App.ymLabel(st.ym)}</div><button class="btn sm" id="next">翌月 ›</button></div>
           <div class="cal">${'日月火水木金土'.split('').map((w, i) => `<div class="wd ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${w}</div>`).join('')}${'<div class="day blank"></div>'.repeat(first)}
             ${days.map((d) => `<div class="${cls(d)}" ${sty(d)} data-date="${d.date}" role="button" tabindex="0"><span class="dn">${Number(d.date.slice(8))}</span><span class="st">${stat(d)}</span></div>`).join('')}</div>
-          <div class="legend small">${types.map((t) => { const c = App.typeColor(t.id); return `<span class="lg"><i style="background:${c.c}"></i>${esc(t.name)}</span>`; }).join('')}<span class="lg"><i style="background:#d9dfdc"></i>休み</span><span class="lg">✓ 受取済</span></div>
+          <div class="legend lgorder">${types.map((t) => { const c = App.typeColor(t.id); return `<span class="lg"><i style="background:${c.c}"></i>${esc(t.name)}</span>`; }).join('')}<span class="lg">✓ 受取済</span></div>
           <div class="row between" style="margin-top:12px"><a class="btn sm" href="#/menu">📋 今週・来週のメニュー</a>
             <label class="small row" style="gap:6px">届け先<select class="input" id="site" style="width:auto;min-height:38px">${M.sites.filter((s) => s.active).map((s) => `<option value="${s.id}" ${s.id === st.site ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label></div>
           <p class="small muted" style="margin:8px 0 0">当日分の締切：日勤 <b>${esc(L.dlText(S, 'day'))}</b>・夜勤 <b>${esc(L.dlText(S, 'night'))}</b></p>

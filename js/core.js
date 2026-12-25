@@ -26,7 +26,7 @@ const App = {
 
   // ---------- 種類ごとの色（ご飯付き=緑、おかずのみ=オレンジ、大盛り=紫） ----------
   TYPE_COLORS: [
-    { c: '#1f8a5e', l: '#e1f4ea', d: '#145c3f' }, { c: '#e07a10', l: '#fdeedb', d: '#8a4600' }, { c: '#7c4ddb', l: '#efe8fc', d: '#4b2a94' },
+    { c: '#1a7f56', l: '#e1f4ea', d: '#145c3f' }, { c: '#ba5600', l: '#fdeedb', d: '#8a4600' }, { c: '#7c4ddb', l: '#efe8fc', d: '#4b2a94' },
     { c: '#0b7fa8', l: '#e0f2f9', d: '#06506a' }, { c: '#c2417a', l: '#fbe6ef', d: '#7d2149' }, { c: '#6b7d1d', l: '#eff3dc', d: '#46520f' },
   ],
   typeColor(id) {
@@ -109,7 +109,7 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/25 07:30',
+  VERSION: '12/25 10:00',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   pushInfo() {
     const st = Store.pushState ? Store.pushState() : 'unsupported';

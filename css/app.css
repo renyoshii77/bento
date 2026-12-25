@@ -224,7 +224,7 @@ h2{font-weight:800}
 .card.phone .phsite span{color:#cfe3da}
 .card.phone .phitem{box-shadow:0 6px 14px -8px rgba(0,0,0,.6)}
 .card.phone .btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)}
-.card.phone .chip.ok{background:#1f8a5e;color:#fff;border-color:#1f8a5e}
+.card.phone .chip.ok{background:#1a7f56;color:#fff;border-color:#1a7f56}
 /* 今日のお弁当 */
 .today-big{border:0;background:linear-gradient(150deg,var(--tcl,#fff) 0%,#fff 70%);box-shadow:0 0 0 2px var(--tc,var(--pri)) inset,var(--sh)}
 .today-big .tname{font-size:1.9rem}
@@ -484,3 +484,23 @@ h2 .ic svg{width:20px;height:20px}
 .legend{gap:4px 10px}
 .t td.ops2{white-space:normal;width:190px;min-width:190px}
 .t td.ops2 .btn{margin:2px 3px 2px 0;padding:5px 9px}
+
+/* ===== 読みやすさ・押しやすさ（12/25 全画面を測って直した分） =====
+   文字と背景の明るさの差は 4.5 倍以上、押す所の高さは 36px 以上 */
+:root{--warn:#8a5600}
+.day.hol{color:#5c6763}
+.day .plus{color:#66736d}
+.day .st{font-size:clamp(.7rem,2.9vw,.8rem)}
+.lgorder{font-size:clamp(.7rem,3.3vw,.85rem);gap:4px 8px}
+a.small,.linkbtn{display:inline-flex;align-items:center;min-height:36px}
+.linkbtn{padding:4px 8px;margin-right:-4px}
+.hintd summary,.hintd2 summary,details>summary{min-height:36px;padding-top:6px;padding-bottom:6px}
+/* 長い名前（外国籍の人など）は「…」で切らずに折り返す。社員番号も必ず見せる */
+.pname{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.t td.tname2{white-space:normal;min-width:7em;max-width:11em;overflow-wrap:anywhere}
+/* 操作の列は、表が横に長くなっても右端に固定して必ず押せる */
+.dtable th:last-child,.dtable td:last-child{position:sticky;right:0;background:#fff;box-shadow:-8px 0 8px -8px rgba(10,40,30,.18)}
+.dtable th:last-child{background:#f7f9f8;z-index:1}
+/* 小さいスマホでも3種類を横1列に */
+.phitems{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}
+.calwarn{font-size:clamp(.74rem,3.2vw,.85rem)}
