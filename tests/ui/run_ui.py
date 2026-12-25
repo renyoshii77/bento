@@ -334,7 +334,7 @@ with sync_playwright() as p:
 
     # 13-2. 管理者の表は、どの幅の窓でも横にずらさず見える（長い名前・長い取消理由があっても）
     def s_tables():
-        for wd in (768, 900, 1024, 1160, 1366):
+        for wd in ((768,) if DEVICE else (768, 900, 1024, 1160, 1366)):  # 機種の再現時は幅が機種のものになるので1回だけ
             pg, errs = start(b, 'tA', (wd, 768))
             pg.add_style_tag(content='.tablewrap::-webkit-scrollbar{width:16px;height:16px}')
             pg.evaluate("""async()=>{ const N='マリア クリスティーナ サントス デラクルス'; const d=L.jst().date; await Store.createEmployees([['L1',N,'3'],['L2','村上 珠子','4']].map(([emp_no,name,dept_id])=>({emp_no,name,role:'user',dept_id}))); await Store.employees(true);
