@@ -269,7 +269,7 @@
   P['/admin/monthly'] = async (el) => {
     App.M = await Store.master(true); // 部署・届け先の最新を読み直す
     const cd = () => App.M.settings.close_day ?? 15;
-    let ym = L.periodOf(L.addDays(L.jst().date, -10), cd()); let group = 'employee'; let fdept = ''; // 締め日から10日間は締めたばかりの月を表示
+    let ym = L.periodOf(L.addDays(L.jst().date, -7), cd()); let group = 'employee'; let fdept = ''; // 締め日から7日間は締めたばかりの月を表示
     const render = async () => {
       const { start, end } = L.closePeriod(ym, cd()); const today = L.jst().date;
       const [orders, em] = await Promise.all([Store.ordersRange(start, end), empMap()]);

@@ -331,6 +331,17 @@ with sync_playwright() as p:
             if w: rec(f'従業員（表・幅{wd}）：横にずらさず「編集」まで見える', w[0] <= w[1] + 1, w)
             pg2.close()
     section('長い名前', s_long)
+
+    # 14. 月別集計：締め日から7日間は締めたばかりの月、8日目から今の月
+    def s_close():
+        pg, errs = start(b, 'tA')
+        for day, want in [('2027-01-15','1月分'),('2027-01-16','1月分'),('2027-01-22','1月分'),('2027-01-23','2月分')]:
+            pg.evaluate("(d)=>{ window._j = window._j || L.jst; L.jst = (...a)=>({...window._j(...a), date:d, ym:d.slice(0,7)}); App.go('/home') }", day); pg.wait_for_timeout(500)
+            go(pg, '/admin/monthly', 900); t = pg.locator('#main').inner_text()
+            got = next((x for x in ('1月分','2月分','12月分') if x in t.replace('12月分','#') ), '12月分')
+            rec(f'月別集計：{day} に開くと {want} が先に出る', got == want, got)
+        rec('ここまでエラーなし（月別集計）', not errs, '; '.join(errs[:2])); pg.close()
+    section('月別集計の期間', s_close)
     b.close()
 
 bad = [r for r in R if not r[1]]
