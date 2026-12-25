@@ -241,6 +241,15 @@ const PRICE = { 1: 450, 2: 380, 3: 450 };
       const d = await client(); await d.login('0003', '1003'); const a = d.L.dayInfo(day, await d.Store.calendar(day, day)).orderable; await d.close();
       await A.Store.setCalendarDay(day, null); return expect(b === true && a === false, `前:${b ? '出勤' : '休み'} → 後:${a ? '出勤' : '休み'}`);
     });
+    // 12/25の不具合：電波が切れた瞬間に読むと「休みなし」が控えに残り、休みの日に注文できる表示になっていた
+    for (const rest of [false, true]) await T('カレンダー', rest ? '電波が不安定でも別の通り道で読めれば、休みの日は休みと出る' : '電波が切れている時に開いても「休みなし」とは出さず、つながれば休みと出る', async () => {
+      const day = futureDays[37]; await A.Store.setCalendarDays([{ date: day, day_type: 'company_holiday', orderable: false }]); localStorage.clear();
+      const c = await client(); await c.login('0008', '1008'); await c.Store.master(true); // 設定（版番号）は読めている状態
+      const f0 = global.fetch; if (!rest) global.fetch = (u, ...x) => (/:runQuery/.test(String(u)) ? Promise.reject(new Error('offline')) : f0(u, ...x));
+      let shown; try { await c.db.disableNetwork(); try { shown = c.L.dayInfo(day, await c.Store.calendar(day, day)).orderable ? '注文できる' : '休み'; } catch (e) { shown = 'エラー表示'; } } finally { global.fetch = f0; }
+      await c.db.enableNetwork(); const after = c.L.dayInfo(day, await c.Store.calendar(day, day)).orderable ? '注文できる' : '休み';
+      await c.close(); await A.Store.setCalendarDay(day, null); return expect(shown === (rest ? '休み' : 'エラー表示') && after === '休み', `切れている時:${shown} → つながった後:${after}`);
+    });
     await T('読み取り', '管理者がメニュー表を追加すると、次に開いた人の一覧に出る', async () => {
       const c = await client(); await c.login('0004', '1004'); const n0 = (await c.Store.menus()).length; await c.close();
       const ctx = A; const blob = new Blob(['x'], { type: 'image/png' });
