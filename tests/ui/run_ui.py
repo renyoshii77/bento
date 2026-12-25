@@ -305,7 +305,7 @@ with sync_playwright() as p:
     def s_long():
         pg, errs = start(b, 'tA')
         name = 'マリア クリスティーナ サントス デラクルス'
-        pg.evaluate("""async(name)=>{ await Store.createEmployees([{emp_no:'L0001',name,role:'user',dept_id:'1'}]); await Store.master(true); const d=L.jst().date;
+        pg.evaluate("""async(name)=>{ await Store.createEmployees([{emp_no:'L0001',name,role:'user',dept_id:'1'}]); await Store.updateEmployee('L0001',{role:'admin',menu_editor:true}); const pe=Store.pushEmps.bind(Store); Store.pushEmps=async()=>{const r=await pe(); r.add ? r.add('L0001') : r.push('L0001'); return r}; await Store.master(true); const d=L.jst().date;
           await L.placeOrders(App.me,{emp:'L0001',site_id:'1',items:[{date:d,type_id:'1'}],adminOverride:true,who:{name,dept_id:'1'}}); }""", name)
         go(pg, '/admin/daily', 1200)
         r = pg.evaluate("""()=>{ const W=innerWidth; const bs=[...document.querySelectorAll('#tbl [data-a]')].filter(x=>x.offsetParent);
@@ -316,11 +316,20 @@ with sync_playwright() as p:
         rec('日別一覧：長い名前が途中で切れない', r['nm'] >= 1 and r['cut'] == 0, r)
         go(pg, '/admin/employees', 1000)
         c = pg.evaluate("()=>{ const x=[...document.querySelectorAll('#main .pname')].filter(x=>x.offsetParent && x.textContent.includes('デラクルス')); return [x.length, x.filter(q=>q.scrollWidth>q.clientWidth+1 || !q.textContent.includes('L0001')).length] }")
+        w = pg.evaluate("()=>{ const x=[...document.querySelectorAll('#main .tablewrap')].find(x=>x.offsetParent); return x ? [x.scrollWidth, x.clientWidth] : null }")
+        if w: rec('従業員（表）：札がたくさん付いた人がいても、横にずらさず全部見える', w[0] <= w[1] + 1, w)
         if c[0]: rec('従業員（スマホ）：長い名前でも切れず、社員番号も見える', c[1] == 0, c)
         lo = pg.evaluate("""()=>{ const lum=h=>{const f=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*f[0]+.7152*f[1]+.0722*f[2]};
           return App.TYPE_COLORS.slice(0,3).map(c=>+(1.05/(lum(c.c)+.05)).toFixed(2)) }""")
         rec('お弁当の種類の色：白い字との明るさの差が4.5倍以上（読みやすさ）', min(lo) >= 4.5, lo)
         rec('ここまでエラーなし（長い名前）', not errs, '; '.join(errs[:2])); pg.close()
+        for wd in (900, 1161, 1366):  # PCの窓の幅ごと（機種の再現時は機種の幅になる）
+            pg2, e2 = start(b, 'tA', (wd, 768))
+            pg2.evaluate("""async(name)=>{ await Store.createEmployees([{emp_no:'L0001',name,role:'user',dept_id:'3'}]); await Store.updateEmployee('L0001',{role:'admin',menu_editor:true}); Store.pushEmps=async()=>new Set(['L0001']); }""", name)
+            go(pg2, '/admin/employees', 1000)
+            w = pg2.evaluate("()=>{ const x=[...document.querySelectorAll('#main .tablewrap')].find(x=>x.offsetParent); return x ? [x.scrollWidth, x.clientWidth, innerWidth] : null }")
+            if w: rec(f'従業員（表・幅{wd}）：横にずらさず「編集」まで見える', w[0] <= w[1] + 1, w)
+            pg2.close()
     section('長い名前', s_long)
     b.close()
 

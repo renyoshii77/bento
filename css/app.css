@@ -504,3 +504,18 @@ a.small,.linkbtn{display:inline-flex;align-items:center;min-height:36px}
 /* 小さいスマホでも3種類を横1列に */
 .phitems{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}
 .calwarn{font-size:clamp(.74rem,3.2vw,.85rem)}
+/* 従業員の表（PC・タブレット）：横にずらさず全部見えるように詰める。札は縦に積む */
+.etable{font-size:.85rem}
+.etable th,.etable td{padding:6px 8px}
+.etable td.ename{white-space:normal;min-width:7em;overflow-wrap:anywhere}
+.etable td.erole{white-space:normal;width:8.5em}
+.etable td.erole .chip{margin:1px 0}
+.etable .btn.sm{padding:4px 9px;font-size:.82rem}
+.etable .chip{font-size:.74rem;padding:2px 8px}
+@media (min-width:700px) and (max-width:767px),(min-width:900px) and (max-width:1080px){
+  .etable th,.etable td{padding:6px 4px}
+  .etable td.ename{min-width:5em}
+  .etable td.erole{width:auto}
+  .etable .etc{display:none}
+}
+@media (min-width:900px) and (max-width:960px){.etable{font-size:.78rem}.etable .chip{font-size:.68rem;padding:2px 6px}.etable .btn.sm{font-size:.76rem;padding:4px 7px}}
