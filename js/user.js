@@ -91,7 +91,7 @@
       const sTag = (o) => (L.shiftOf(o) === 'night' ? '<span class="chip night">🌙 夜勤</span>' : '');
       const banners = [];
       let later = ''; try { later = localStorage.getItem('bento_push_later') || ''; } catch (_) {}
-      if (Store.pushState && Store.pushState() === 'off' && later <= now.date) banners.push(`<div class="card soft" id="pushCard" style="margin:0"><b class="row" style="gap:6px"><span class="ic">${App.icon('bell')}</span>受け取り忘れを通知で知らせます</b><p class="small muted" style="margin:4px 0 10px">12:25ごろと16:00ごろに、押し忘れていたら通知が届きます。</p><div class="row"><button class="btn sm pri" id="pushOn">通知をオンにする</button><button class="btn sm" id="pushLater">今はしない</button></div></div>`);
+      if (Store.pushState && Store.pushState() === 'off' && later <= now.date) banners.push(`<div class="card soft" id="pushCard" style="margin:0"><b class="row" style="gap:6px"><span class="ic">${App.icon('bell')}</span>受け取り忘れを通知で知らせます</b><p class="small muted" style="margin:4px 0 10px">12:25ごろと13:30ごろに、押し忘れていたら通知が届きます。</p><div class="row"><button class="btn sm pri" id="pushOn">通知をオンにする</button><button class="btn sm" id="pushLater">今はしない</button></div></div>`);
       const nextO = next ? act.find((o) => o.date === next) : null;
       const contact = esc(App.M.settings.contact || '事務所');
       const todayBody = t ? `<div class="tname" style="margin:10px 0 2px">${esc(App.type(t.type_id).name)} ${sTag(t)}</div><div class="muted small" style="margin-bottom:10px">届け先：${esc(App.site(t.site_id))}・${yen(t.price)}</div>

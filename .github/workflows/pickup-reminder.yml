@@ -1,4 +1,4 @@
-name: 受け取り忘れの通知（毎日12:25と16:00・cron-job.orgから起動）
+name: 受け取り忘れの通知（毎日12:25と13:30・cron-job.orgから起動）
 on:
   schedule:
     - cron: '30 3 * * *'   # 予備。GitHubの都合で数時間遅れることがあり、14時を過ぎたら送らない。本番は cron-job.org が毎日12:25に起動する
@@ -9,7 +9,7 @@ on:
         required: false
         default: '1'
       slot:
-        description: 1＝お昼（12:25）の分／2＝夕方（16:00）の分／3＝管理者へのまとめ（13:30）
+        description: 1＝1回目（12:25）／2＝2回目＋管理者へのまとめ（13:30）／3＝管理者へのまとめだけ
         required: false
         default: '1'
       test_emp:

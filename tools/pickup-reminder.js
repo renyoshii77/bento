@@ -1,5 +1,5 @@
 // 受け取り忘れの通知：今日お弁当を頼んでいて（日勤）、まだ「受け取りました」を押していない人の端末にだけ送る。
-// 毎日12:25（お昼）・13:30（管理者へのまとめ）・16:00（夕方）に cron-job.org が GitHub Actions を起動して動く（GitHub自身の定時実行は遅れるので予備）。ログには件数だけ出し、名前や社員番号は出さない。
+// 毎日12:25（1回目）と13:30（2回目＋管理者へのまとめ）に cron-job.org が GitHub Actions を起動して動く（GitHub自身の定時実行は遅れるので予備）。ログには件数だけ出し、名前や社員番号は出さない。
 const APP_URL = 'https://bento-order-6c2a4.web.app';
 const todayJST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
@@ -10,7 +10,7 @@ async function targets(db, today) {
   s.docs.forEach((d) => { const o = d.data(); if (o.status === 'active' && !o.pickup_at && (o.shift || 'day') !== 'night') emps.add(o.emp); });
   return emps;
 }
-// slot '1' = お昼（12:25）、slot '2' = 夕方（16:00）。夕方は「まだ押されていない」と少し強めの文にする
+// slot '1' = 1回目（12:25）、slot '2' = 2回目（13:30）。2回目は「まだ押されていない」と少し強めの文にする
 const BODY = { '1': '今日のお弁当の「受け取りました」がまだです。受け取ったら押してください。', '2': 'まだ今日のお弁当の「受け取りました」が押されていません。受け取ったら押してください。' };
 const message = (token, slot = '1') => ({
   token,
@@ -32,7 +32,7 @@ async function run(db, send, today = todayJST()) {
   }
   return res;
 }
-// 管理者向けのまとめ（13:30・slot '3'）：まだ押していない人が何人いるかを、通知をオンにしている管理者にだけ送る。
+// 管理者向けのまとめ（13:30・slot '2' と一緒に送る。slot '3' はまとめだけを送る時用）：まだ押していない人が何人いるかを、通知をオンにしている管理者にだけ送る。
 // 画面を閉じていても見えるので、名前は入れず人数だけ。0人の日は送らない
 const adminMessage = (token, n, today) => ({
   token,
@@ -89,16 +89,20 @@ if (require.main === module) {
     }
     // 同じ日に2回送らない（GitHubの自動実行が遅れて、手動で送った後に動いた時など）。遅れすぎた時（14時以降）も送らない
     const flag = db.doc('config/pickup_reminder'); const today = todayJST(); const hour = new Date(Date.now() + 9 * 3600e3).getUTCHours();
-    const SLOT = ['2', '3'].includes(process.env.SLOT) ? process.env.SLOT : '1'; const FK = { 1: 'last_date', 2: 'last_date_2', 3: 'last_date_3' }[SLOT]; const SN = { 1: 'お昼', 2: '夕方', 3: '管理者へのまとめ' }[SLOT];
+    const SLOT = ['2', '3'].includes(process.env.SLOT) ? process.env.SLOT : '1'; const FK = { 1: 'last_date', 2: 'last_date_2', 3: 'last_date_3' }[SLOT]; const SN = { 1: 'お昼', 2: '2回目', 3: '管理者へのまとめ' }[SLOT];
     if (process.env.CHECK === '2') { await flag.set({ [FK]: today }, { merge: true }); return console.log(`今日の${SN}の分は送った扱いにしました`); }
     if (((await flag.get()).data() || {})[FK] === today) return console.log(`今日の${SN}の分はもう送ってあるので送りません`);
     if (process.env.GITHUB_EVENT_NAME === 'schedule' && hour >= 14) return console.log('自動実行が遅れすぎたので送りません');
-    if (SLOT === '3') { // 管理者へのまとめだけを送る（本人には送らない）
-      const a = await runAdmin(db, sendMsgs, today); await flag.set({ [FK]: today }, { merge: true });
-      return console.log(`管理者へのまとめ：まだ押していない人 ${a.people}人・管理者の端末 ${a.devices}台・送信 ${a.sent}・失敗 ${a.failed}`);
-    }
+    // 管理者へのまとめ（同じ日に2回は送らない）
+    const sendAdmin = async () => {
+      if (((await flag.get()).data() || {}).last_date_3 === today) return console.log('今日の管理者へのまとめはもう送ってあるので送りません');
+      const a = await runAdmin(db, sendMsgs, today); await flag.set({ last_date_3: today }, { merge: true });
+      console.log(`管理者へのまとめ：まだ押していない人 ${a.people}人・管理者の端末 ${a.devices}台・送信 ${a.sent}・失敗 ${a.failed}`);
+    };
+    if (SLOT === '3') return sendAdmin();
     const r = await run(db, (tokens) => send(tokens, SLOT));
     await flag.set({ [FK]: today }, { merge: true });
     console.log(`受け取り忘れの通知（${SN}）：対象 ${r.people}人・端末 ${r.devices}台・送信 ${r.sent}・失敗 ${r.failed}（使われていない宛先を ${r.removed}件 削除）`);
+    if (SLOT === '2') await sendAdmin().catch((e) => console.log('管理者へのまとめ：失敗', e.code || 'エラー')); // 本人への通知は済んでいるので止めない
   })().catch((e) => { console.error('失敗:', e.code || e.message); process.exit(1); });
 }
