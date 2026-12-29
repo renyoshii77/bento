@@ -109,7 +109,7 @@ const App = {
   route() { const [p, q] = App._h.split('?'); return { path: p, query: Object.fromEntries(new URLSearchParams(q || '')) }; },
   go(p) { App._h = p; if (Store.mode === 'firebase' && location.hash !== '#' + p) history.pushState(null, '', '#' + p); App.render(); },
 
-  VERSION: '12/28 22:00',
+  VERSION: '12/30 8:30',
   // 開くのにどこで何秒かかったか（☰メニューの一番下に出す。遅い原因を探すため）
   pushInfo() {
     const st = Store.pushState ? Store.pushState() : 'unsupported';
@@ -304,5 +304,13 @@ const App = {
       location.reload();
     };
   },
-  async logout() { await Store.logout(true); App._h = '/home'; },
+  async logout() { // 自分で押した時だけ確認する（しばらく使わず自動でログアウトする時は Store.logout を直接呼ぶので出ない）
+    const on = Store.pushState && Store.pushState() === 'on';
+    const ok = await App.confirm('ログアウト', on
+      ? '<p style="margin:0 0 10px">ログアウトすると、この端末の<b>受け取り忘れの通知もオフ</b>になります。もう一度受け取るには、次にログインした時に通知をオンにしてください。</p><p class="small muted" style="margin:0">アプリを使い終わっただけなら、ログアウトせずに閉じて大丈夫です（通知はオンのままです）。</p>'
+      : '<p style="margin:0">ログアウトします。次に使う時は、社員番号とパスワードでログインしてください。</p>', 'ログアウトする', true);
+    if (!ok) return;
+    document.body.classList.remove('navopen');
+    await Store.logout(true); App._h = '/home';
+  },
 };

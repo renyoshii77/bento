@@ -102,13 +102,17 @@ with sync_playwright() as p:
         pg, errs = start(b, 'tU'); go(pg, '/order', 900)
         oneline = pg.evaluate("()=>[...document.querySelectorAll('#defType button')].every(b=>{const n=[...b.childNodes].find(x=>x.nodeType===3&&x.textContent.trim()); if(!n) return true; const r=document.createRange(); r.selectNodeContents(n); const rs=[...r.getClientRects()].map(x=>Math.round(x.top)); return new Set(rs).size<=1;})")
         rec('お弁当の名前（ご飯大盛りなど）が1段に収まる', oneline)
-        cells = pg.locator('.day[data-date]'); picked = False
-        for i in range(cells.count()):
-            try:
-                cells.nth(i).click(timeout=600); pg.wait_for_timeout(120)
-                if pg.locator('#goConfirm').count(): picked = True; break
-                close_modals(pg)
-            except Exception: pass
+        picked = False
+        for month in range(2):  # 月末で今月に注文できる日が残っていなければ、翌月で試す
+            if month: pg.click('#next'); pg.wait_for_timeout(900)
+            cells = pg.locator('.day[data-date]')
+            for i in range(cells.count()):
+                try:
+                    cells.nth(i).click(timeout=600); pg.wait_for_timeout(120)
+                    if pg.locator('#goConfirm').count(): picked = True; break
+                    close_modals(pg)
+                except Exception: pass
+            if picked: break
         if picked:
             cnt = lambda: pg.evaluate("async()=>(await Store.ordersOfEmp(Store.me().emp)).filter(o=>o.status==='active').length")
             c0 = cnt(); pg.evaluate("()=>{const b=document.querySelector('#goConfirm'); for(let i=0;i<5;i++) b.click();}"); pg.wait_for_timeout(400)
@@ -122,7 +126,7 @@ with sync_playwright() as p:
     # 4. メニュー担当：メニュー表登録だけ開ける
     def s115():
         pg, errs = start(b); pg.evaluate("async()=>{ await Store.updateEmployee('E0001',{menu_editor:true}); }")
-        pg.evaluate("()=>App.logout()"); pg.wait_for_timeout(700); pg.click('#tU'); pg.wait_for_timeout(900)
+        pg.evaluate("()=>{App.logout()}"); pg.click('.modal [data-a=ok]'); pg.wait_for_timeout(700); pg.click('#tU'); pg.wait_for_timeout(900)
         pg.click('.menubtn'); pg.wait_for_timeout(300)
         rec('メニュー担当：☰にメニュー表登録だけ出る', pg.locator('nav.side a[href="#/admin/menus"]').count() == 1 and pg.locator('nav.side a[href="#/admin/employees"]').count() == 0)
         pg.evaluate("()=>document.body.classList.remove('navopen')")
@@ -187,8 +191,16 @@ with sync_playwright() as p:
         go(pg, '/mypage', 500); go(pg, '/home', 1000); later = later and pg.locator('#pushCard').count() == 0
         rec('通知：ホームの案内からオンにでき、マイページでオフにできる・「今はしない」で案内が消える', card and on and 'オンになっています' in txt and off and later, dict(card=card, on=on, off=off, later=later))
         rec('通知：しばらく使わず自動でログアウトしても、オンのまま（毎回押さなくてよい）', keep)
-        go(pg, '/mypage', 800); pg.click('#pushOn2'); pg.wait_for_timeout(700); pg.evaluate("()=>App.logout()"); pg.wait_for_timeout(700); pg.click('#tU'); pg.wait_for_timeout(900)
+        go(pg, '/mypage', 800); pg.click('#pushOn2'); pg.wait_for_timeout(700)
+        pg.click('button:has-text("ログアウト")'); pg.wait_for_timeout(300); msg = pg.inner_text('.modal'); pg.click('.modal [data-a=no]'); pg.wait_for_timeout(500)
+        stay = pg.evaluate("()=>!!App.me && Store.pushState()") == 'on' and pg.locator('.modal').count() == 0
+        go(pg, '/home', 700); pg.click('.menubtn'); pg.wait_for_timeout(400); pg.click('nav.side a:has-text("ログアウト")'); pg.wait_for_timeout(300)
+        top = pg.evaluate("()=>{const b=document.querySelector('.modal [data-a=ok]').getBoundingClientRect();const e=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);return !!e&&e.dataset.a==='ok'}")
+        rec('ログアウト：確認が出て、通知もオフになると書いてある・「戻る」ならログインも通知もそのまま', '通知もオフ' in msg and stay and top, dict(msg=msg[:60], stay=stay, top=top))
+        pg.click('.modal [data-a=ok]'); pg.wait_for_timeout(700); pg.click('#tU'); pg.wait_for_timeout(900)
         rec('通知：自分で「ログアウト」を押した時はオフになる', pg.evaluate("()=>Store.pushState()") == 'off')
+        pg.evaluate("()=>{App.logout()}"); pg.wait_for_timeout(300); m2 = pg.inner_text('.modal'); pg.click('.modal [data-a=ok]'); pg.wait_for_timeout(700)
+        rec('ログアウト：通知がオフの人には通知の話を出さない・押せばログイン画面に戻る', '通知' not in m2 and pg.locator('#tU').count() == 1, m2[:60])
         rec('ここまでエラーなし（通知）', not errs, '; '.join(errs[:2])); pg.close()
     section('通知', s_push)
     # 9. 管理者の従業員一覧：通知をオンにしている人に🔔が付き、「通知オンの人」で絞れる
